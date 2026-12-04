@@ -4,8 +4,10 @@
  *
  * - "observed": a sample showed the condition.
  * - "inferred": something a previous sample showed is no longer there.
+ * - "counter": a server counter increased; what happened in detail is unknown.
  */
-import type { Session, Snapshot } from "./types";
+import { restarted, delta, type CounterSample } from "./rates";
+import type { Replication, Session, Snapshot } from "./types";
 
 export type EventType =
   | "session_started"
@@ -16,10 +18,16 @@ export type EventType =
   | "transaction_detected"
   | "blocking_detected"
   | "blocking_resolved"
+  | "saturation"
+  | "saturation_cleared"
+  | "slow_queries"
+  | "deadlocks"
+  | "replication_degraded"
+  | "replication_recovered"
   | "connection_lost"
   | "connection_recovered";
 
-export type Evidence = "observed" | "inferred";
+export type Evidence = "observed" | "inferred" | "counter";
 
 export interface MonitorEvent {
   id: number;
@@ -37,9 +45,15 @@ export interface MonitorEvent {
   blockedBy: number[];
   /** Age reported by the server for the query or transaction. */
   ageS: number | null;
+  /** Short figure or name for server-wide events, such as "+2" or "85%". */
+  detail: string | null;
 }
 
 export const EVENT_LIMIT = 500;
+export const SATURATION_RATIO = 0.85;
+/** Clears well below the trigger so a value hovering around it stays quiet. */
+const SATURATION_CLEAR_RATIO = 0.8;
+export const REPLICATION_LAG_S = 60;
 const QUERY_TEXT_LIMIT = 500;
 /** Start times are estimated from ages, so they jitter with sampling latency. */
 const SESSION_TOLERANCE_MS = 10_000;
@@ -67,6 +81,9 @@ export class EventTracker {
   private previousAt: number | null = null;
   private lostAt: number | null = null;
   private nextId = 1;
+  private counters: CounterSample | null = null;
+  private saturated = false;
+  private readonly degraded = new Map<string, boolean>();
 
   /** Reports an outage once. The next good sample starts a new baseline. */
   lost(at: number): MonitorEvent[] {
@@ -74,7 +91,61 @@ export class EventTracker {
     const since = this.previousAt;
     this.lostAt = at;
     this.tracked.clear();
+    this.counters = null;
     return [this.event("connection_lost", "observed", at, since)];
+  }
+
+  /** Server-wide conditions: connection saturation and counter increases. */
+  observeServer(snapshot: Snapshot): MonitorEvent[] {
+    if (!snapshot.overview.ok) {
+      this.counters = null;
+      return [];
+    }
+    const { values, uptimeS, clientConnections, maxConnections } = snapshot.overview.data;
+    const at = snapshot.takenAt;
+    const current: CounterSample = { takenAt: at, values, uptimeS };
+    const previous = this.counters && !restarted(this.counters, current) ? this.counters : null;
+    this.counters = current;
+    const since = previous?.takenAt ?? null;
+    const events: MonitorEvent[] = [];
+    const add = (type: EventType, evidence: Evidence, detail: string) =>
+      events.push(this.event(type, evidence, at, since, undefined, { detail }));
+
+    if (clientConnections !== null && maxConnections) {
+      const ratio = clientConnections / maxConnections;
+      const percent = `${Math.round(ratio * 100)}% (${clientConnections}/${maxConnections})`;
+      if (!this.saturated && ratio >= SATURATION_RATIO) add("saturation", "observed", percent);
+      else if (this.saturated && ratio < SATURATION_CLEAR_RATIO) add("saturation_cleared", "observed", percent);
+      this.saturated = ratio >= (this.saturated ? SATURATION_CLEAR_RATIO : SATURATION_RATIO);
+    }
+    for (const [type, key] of [["slow_queries", "Slow_queries"], ["deadlocks", "deadlocks"]] as const) {
+      const increase = previous ? delta(values[key], previous.values[key]) : null;
+      if (increase) add(type, "counter", `+${increase}`);
+    }
+    return events;
+  }
+
+  observeReplication(replication: Replication, at: number): MonitorEvent[] {
+    const events: MonitorEvent[] = [];
+    for (const channel of replication.channels) {
+      const bad =
+        channel.receiverRunning === false || channel.applierRunning === false || (channel.lagS !== null && channel.lagS >= REPLICATION_LAG_S);
+      const before = this.degraded.get(channel.name) ?? false;
+      this.degraded.set(channel.name, bad);
+      if (bad === before) continue;
+      const parts = [
+        channel.name || channel.source,
+        channel.receiverRunning === false ? "IO stopped" : null,
+        channel.applierRunning === false ? "SQL stopped" : null,
+        channel.lagS === null ? null : `lag ${channel.lagS} s`,
+      ];
+      events.push(
+        this.event(bad ? "replication_degraded" : "replication_recovered", "observed", at, null, undefined, {
+          detail: parts.filter(Boolean).join(", "),
+        }),
+      );
+    }
+    return events;
   }
 
   observe(snapshot: Snapshot, longQueryS: number): MonitorEvent[] {
@@ -188,6 +259,7 @@ export class EventTracker {
       query: session && !session.restricted ? (session.query?.slice(0, QUERY_TEXT_LIMIT) ?? null) : null,
       blockedBy: [],
       ageS: null,
+      detail: null,
       ...extra,
     };
   }

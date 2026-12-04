@@ -4,9 +4,10 @@
   import { formatDuration } from "../monitor/format";
   import { redactSql } from "../monitor/redact";
   import { durationOf } from "../monitor/views";
+  import type { Dialect } from "../monitor/types";
   import Self from "./BlockingBranch.svelte";
 
-  let { t, nodes, revealSql }: { t: Translate; nodes: BlockingNode[]; revealSql: boolean } = $props();
+  let { t, nodes, revealSql, dialect }: { t: Translate; nodes: BlockingNode[]; revealSql: boolean; dialect: Dialect } = $props();
 </script>
 
 <ul>
@@ -19,12 +20,12 @@
           {node.session.user ?? ""} · {node.session.state ?? ""} · {formatDuration(durationOf(node.session))}
         </span>
         {#if node.session.query}
-          <div class="mono query">{revealSql ? node.session.query : redactSql(node.session.query)}</div>
+          <div class="mono query">{revealSql ? node.session.query : redactSql(node.session.query, dialect)}</div>
         {/if}
       {:else if node.pid !== 0}
         <span class="muted">{t("notSampled")}</span>
       {/if}
-      {#if node.blocked.length > 0}<Self {t} nodes={node.blocked} {revealSql} />{/if}
+      {#if node.blocked.length > 0}<Self {t} nodes={node.blocked} {revealSql} {dialect} />{/if}
     </li>
   {/each}
 </ul>

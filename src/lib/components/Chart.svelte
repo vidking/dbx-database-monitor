@@ -1,7 +1,13 @@
 <script lang="ts">
   import { formatNumber } from "../monitor/format";
 
-  let { label, values, empty, unavailable, digits = 0 }: { label: string; values: (number | null)[]; empty: string; unavailable: string; digits?: number } = $props();
+  let { label, values, empty, unavailable, format = (value: number | null) => formatNumber(value) }: {
+    label: string;
+    values: (number | null)[];
+    empty: string;
+    unavailable: string;
+    format?: (value: number | null) => string;
+  } = $props();
 
   const WIDTH = 300;
   const HEIGHT = 56;
@@ -31,16 +37,16 @@
 <figure class="card">
   <figcaption>
     <span class="muted">{label}</span>
-    <strong>{formatNumber(values.at(-1) ?? null, digits)}</strong>
+    <strong>{format(values.at(-1) ?? null)}</strong>
   </figcaption>
   {#if known.length < 2}
     <div class="placeholder muted">{values.length > 1 && known.length === 0 ? unavailable : empty}</div>
   {:else}
-    <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="none" role="img" aria-label="{label}, max {formatNumber(Math.max(...known), digits)}">
+    <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="none" role="img" aria-label="{label}, max {format(Math.max(...known))}">
       <line x1="0" y1={HEIGHT - 1} x2={WIDTH} y2={HEIGHT - 1} />
       <path d={path} />
     </svg>
-    <div class="muted max">max {formatNumber(Math.max(...known), digits)}</div>
+    <div class="muted max">max {format(Math.max(...known))}</div>
   {/if}
 </figure>
 

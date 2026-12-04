@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EventTracker, type MonitorEvent } from "../src/lib/monitor/events";
 import type { Session, Snapshot } from "../src/lib/monitor/types";
-import { session } from "./fixtures";
+import { overview, session } from "./fixtures";
 
 const sample = (takenAt: number, sessions: Session[], truncated = false): Snapshot => ({
   takenAt,
@@ -84,6 +84,40 @@ describe("event timeline", () => {
     tracker.observe(sample(10_000, [idle(1, 10_000)]), 60);
     expect(tracker.observe(sample(15_000, [], true), 60)).toEqual([]);
     expect(tracker.observe({ ...sample(20_000, []), sessions: { ok: false, error: "x" } }, 60)).toEqual([]);
+  });
+
+  const server = (takenAt: number, values: Record<string, number | null>, clientConnections = 1, uptimeS = takenAt / 1000): Snapshot => ({
+    ...sample(takenAt, []),
+    overview: { ok: true, truncated: false, data: overview({ values, clientConnections, uptimeS }) },
+  });
+
+  it("labels counter increases and ignores restarts", () => {
+    const tracker = new EventTracker();
+    expect(tracker.observeServer(server(10_000, { Slow_queries: 4, deadlocks: 1 }))).toEqual([]);
+    const events = tracker.observeServer(server(15_000, { Slow_queries: 6, deadlocks: 2 }));
+    expect(events.map((event) => [event.type, event.evidence, event.detail])).toEqual([
+      ["slow_queries", "counter", "+2"],
+      ["deadlocks", "counter", "+1"],
+    ]);
+    expect(tracker.observeServer(server(20_000, { Slow_queries: 9, deadlocks: 9 }, 1, 1))).toEqual([]);
+    expect(tracker.observeServer(server(25_000, { Slow_queries: null, deadlocks: null }))).toEqual([]);
+  });
+
+  it("reports connection saturation once, with hysteresis", () => {
+    const tracker = new EventTracker();
+    expect(types(tracker.observeServer(server(10_000, {}, 90)))).toEqual(["saturation"]);
+    expect(tracker.observeServer(server(15_000, {}, 82))).toEqual([]);
+    expect(types(tracker.observeServer(server(20_000, {}, 10)))).toEqual(["saturation_cleared"]);
+  });
+
+  it("reports replication degradation and recovery", () => {
+    const tracker = new EventTracker();
+    const channel = { name: "", source: "db:3306", receiverRunning: true, receiverState: null, applierRunning: true, lagS: 0, lastError: null, gtid: null };
+    const state = (overrides: object) => ({ role: "replica" as const, replicas: 0, cluster: null, channels: [{ ...channel, ...overrides }] });
+    expect(tracker.observeReplication(state({}), 1)).toEqual([]);
+    expect(types(tracker.observeReplication(state({ applierRunning: false, lagS: null }), 2))).toEqual(["replication_degraded"]);
+    expect(tracker.observeReplication(state({ applierRunning: false, lagS: null }), 3)).toEqual([]);
+    expect(types(tracker.observeReplication(state({}), 4))).toEqual(["replication_recovered"]);
   });
 
   it("stays silent about the monitor's own pooled sessions", () => {

@@ -1,24 +1,25 @@
-import { classifyError, errorMessage, type ErrorKind } from "./errors";
+import { classifyError, errorMessage, section, type ErrorKind } from "./errors";
 import { EVENT_LIMIT, EventTracker, type MonitorEvent } from "./events";
 import { Poller } from "./poller";
-import { computeRates, type CounterSample } from "./rates";
-import type { MonitorAdapter, QueryRunner, Rates, ServerInfo, Snapshot } from "./types";
+import { computeMetrics, type CounterSample } from "./rates";
+import type { ExtraCollector, ExtraId, Extras, Metrics, MonitorAdapter, QueryRunner, ServerInfo, Snapshot } from "./types";
 
+/** Chart series: metric labels plus the session counts. */
 export interface HistoryPoint {
   takenAt: number;
-  transactionsPerS: number | null;
-  active: number | null;
-  clientConnections: number | null;
-  lockWaiting: number | null;
+  values: Metrics;
 }
 
 export const HISTORY_LIMIT = 120;
+export const SESSION_SERIES = ["active", "connections", "lockWaiting"] as const;
 
 export interface MonitorState {
   info: ServerInfo | null;
   snapshot: Snapshot | null;
-  rates: Rates | null;
+  metrics: Metrics | null;
   history: HistoryPoint[];
+  /** Data of the modules that are sampled at their own pace. */
+  extras: Extras;
   /** Timeline derived from samples; kept in memory only. */
   events: MonitorEvent[];
   error: { kind: ErrorKind; message: string } | null;
@@ -26,7 +27,7 @@ export interface MonitorState {
   sampling: boolean;
 }
 
-const EMPTY: MonitorState = { info: null, snapshot: null, rates: null, history: [], events: [], error: null, sampling: false };
+const EMPTY: MonitorState = { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false };
 
 /**
  * Owns the sampling lifecycle of one connection. Switching connections means
@@ -38,6 +39,8 @@ export class MonitorController {
   private previous: CounterSample | null = null;
   private readonly poller: Poller;
   private includeLocks = false;
+  private activeExtra: ExtraId | null = null;
+  private forceExtra = false;
   private longQueryS = 60;
   private redetect = false;
   private readonly tracker = new EventTracker();
@@ -83,8 +86,23 @@ export class MonitorController {
     if (include && !this.poller.pausedFor("hidden")) void this.poller.refresh();
   }
 
+  /** The module on screen; foreground-only collectors run for it alone. */
+  setActiveExtra(id: ExtraId | null): void {
+    if (this.activeExtra === id) return;
+    this.activeExtra = id;
+    if (id && !this.poller.pausedFor("hidden")) void this.poller.refresh();
+  }
+
+  /** Manual refresh also re-reads the module on screen. */
   refresh(): Promise<void> {
+    this.forceExtra = true;
     return this.poller.refresh();
+  }
+
+  /** One scheduled event's source, on explicit request. */
+  eventDefinition(schema: string, name: string): Promise<string | null> {
+    if (this.disposed || !this.adapter.eventDefinition) return Promise.resolve(null);
+    return this.adapter.eventDefinition(this.run, schema, name);
   }
 
   dispose(): void {
@@ -108,6 +126,8 @@ export class MonitorController {
       this.publish({ info });
       const snapshot = await this.adapter.sample(run, info, { includeLocks: this.includeLocks });
       this.accept(snapshot);
+      await this.collectExtras(run, info);
+      this.publish({ sampling: false });
     } catch (error) {
       const kind = classifyError(error);
       // Rates across an outage would be misleading.
@@ -119,30 +139,50 @@ export class MonitorController {
       const outage = kind === "closed" || kind === "timeout" || kind === "other";
       const events = outage ? this.record(this.tracker.lost(Date.now())) : this.state.events;
       this.publish({ sampling: false, error: { kind, message: errorMessage(error) }, events });
-      if (kind === "denied") this.poller.pause("halted");
+      if (kind === "denied" || kind === "unsupported") this.poller.pause("halted");
       throw error;
     }
   }
 
   private accept(snapshot: Snapshot): void {
-    let rates: Rates | null = null;
+    let metrics: Metrics | null = null;
     const overview = snapshot.overview.ok ? snapshot.overview.data : null;
     if (overview) {
-      const sample = { takenAt: snapshot.takenAt, counters: overview.counters };
-      rates = computeRates(this.previous, sample);
+      const sample = { takenAt: snapshot.takenAt, values: overview.values, uptimeS: overview.uptimeS };
+      metrics = computeMetrics(this.previous, sample, this.adapter.metrics);
       this.previous = sample;
     } else {
       this.previous = null;
     }
     const point: HistoryPoint = {
       takenAt: snapshot.takenAt,
-      transactionsPerS: rates?.transactionsPerS ?? null,
-      active: overview?.active ?? null,
-      clientConnections: overview?.clientConnections ?? null,
-      lockWaiting: overview?.lockWaiting ?? null,
+      values: {
+        ...metrics,
+        active: overview?.active ?? null,
+        connections: overview?.clientConnections ?? null,
+        lockWaiting: overview?.lockWaiting ?? null,
+      },
     };
-    const events = this.record(this.tracker.observe(snapshot, this.longQueryS));
-    this.publish({ snapshot, rates, events, history: [...this.state.history, point].slice(-HISTORY_LIMIT), error: null, sampling: false });
+    const events = this.record([...this.tracker.observe(snapshot, this.longQueryS), ...this.tracker.observeServer(snapshot)]);
+    this.publish({ snapshot, metrics, events, history: [...this.state.history, point].slice(-HISTORY_LIMIT), error: null });
+  }
+
+  /** Runs the collectors that are due, one at a time, after the core sample. */
+  private async collectExtras(run: QueryRunner, info: ServerInfo): Promise<void> {
+    const force = this.forceExtra;
+    this.forceExtra = false;
+    for (const [id, collector] of Object.entries(this.adapter.extras) as [ExtraId, ExtraCollector<ExtraId>][]) {
+      const active = id === this.activeExtra;
+      if (info.unavailable[id] || (!active && !collector.background)) continue;
+      const last = this.state.extras[id];
+      if (last && !(force && active) && Date.now() - last.takenAt < collector.intervalMs) continue;
+      const result = await section(() => collector.collect(run, info));
+      const takenAt = Date.now();
+      this.publish({ extras: { ...this.state.extras, [id]: { takenAt, section: result } } });
+      if (id === "replication" && result.ok) {
+        this.publish({ events: this.record(this.tracker.observeReplication(result.data as never, takenAt)) });
+      }
+    }
   }
 
   private record(added: MonitorEvent[]): MonitorEvent[] {

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseOverview, parseServerInfo, parseSession, postgresAdapter, UnsupportedServerError } from "../src/lib/adapters/postgres/adapter";
+import { parseOverview, parseServerInfo, parseSession, postgresAdapter } from "../src/lib/adapters/postgres/adapter";
 import { locksQuery, MONITOR_TAG, sessionsQuery } from "../src/lib/adapters/postgres/queries";
 import { createRunner } from "../src/lib/adapters/registry";
 import { MonitorController, type MonitorState } from "../src/lib/monitor/controller";
+import { UnsupportedServerError } from "../src/lib/monitor/errors";
 import type { QueryRunner } from "../src/lib/monitor/types";
 
 const infoRow = { version_num: "170002", version: "17.2", database_name: "app", user_name: "mon", can_read_all_stats: true };
@@ -49,7 +50,7 @@ describe("PostgreSQL adapter", () => {
     const info = parseServerInfo(infoRow);
     const partial = await postgresAdapter.sample(fakeRunner({ locks: "permission denied" }), info, { includeLocks: true });
     expect(partial.sessions.ok).toBe(true);
-    expect(partial.locks).toEqual({ ok: false, error: "permission denied" });
+    expect(partial.locks).toEqual({ ok: false, error: "permission denied", reason: "privileges" });
     await expect(postgresAdapter.sample(fakeRunner({ sessions: "Connection is not open" }), info, { includeLocks: false })).rejects.toThrow("not open");
   });
 });

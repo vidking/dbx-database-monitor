@@ -2,14 +2,16 @@
   import type { Translate } from "../i18n";
   import { buildBlockingTree } from "../monitor/blocking";
   import { formatDuration, UNAVAILABLE } from "../monitor/format";
-  import type { Lock, Section, Session } from "../monitor/types";
+  import type { Dialect, Lock, Section, Session } from "../monitor/types";
   import BlockingBranch from "./BlockingBranch.svelte";
+  import Unavailable from "./Unavailable.svelte";
 
-  let { t, section, sessions, revealSql }: {
+  let { t, section, sessions, revealSql, dialect }: {
     t: Translate;
     section: Section<Lock[]> | null;
     sessions: Session[];
     revealSql: boolean;
+    dialect: Dialect;
   } = $props();
 
   const RENDER_LIMIT = 500;
@@ -22,7 +24,7 @@
 {#if tree.length === 0}
   <div class="muted">{t("noBlocking")}</div>
 {:else}
-  <div class="card"><BlockingBranch {t} nodes={tree} {revealSql} /></div>
+  <div class="card"><BlockingBranch {t} nodes={tree} {revealSql} {dialect} /></div>
 {/if}
 
 <div class="toolbar">
@@ -32,7 +34,11 @@
 {#if section === null}
   <div class="muted">{t("sampling")}</div>
 {:else if !section.ok}
-  <p class="notice error">{t("sectionFailed", { error: section.error })}</p>
+  {#if section.reason && !section.error}
+    <Unavailable {t} module="lockList" reason={section.reason} />
+  {:else}
+    <p class="notice error">{t("sectionFailed", { error: section.error })}</p>
+  {/if}
 {:else}
   {#if section.truncated}<p class="notice">{t("truncated")}</p>{/if}
   {#if locks.length === 0}

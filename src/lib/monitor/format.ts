@@ -8,6 +8,22 @@ export function formatPercent(ratio: number | null): string {
   return ratio === null ? UNAVAILABLE : `${(ratio * 100).toFixed(1)}%`;
 }
 
+export function formatBytes(value: number | null): string {
+  if (value === null) return UNAVAILABLE;
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let size = value;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  return `${size.toLocaleString(undefined, { maximumFractionDigits: unit === 0 ? 0 : 1 })} ${units[unit]}`;
+}
+
+export function formatMetric(value: number | null, spec: { unit?: "percent" | "bytes"; digits?: number }): string {
+  return spec.unit === "percent" ? formatPercent(value) : spec.unit === "bytes" ? formatBytes(value) : formatNumber(value, spec.digits ?? 0);
+}
+
 export function formatDuration(seconds: number | null): string {
   if (seconds === null) return UNAVAILABLE;
   const value = Math.max(0, seconds);

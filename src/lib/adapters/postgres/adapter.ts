@@ -1,13 +1,11 @@
-import { errorMessage, isCycleFatal } from "../../monitor/errors";
-import type { Lock, MonitorAdapter, Overview, QueryRows, QueryRunner, Section, ServerInfo, Session, Snapshot } from "../../monitor/types";
+import { list, section, UnsupportedServerError } from "../../monitor/errors";
+import type { Lock, MetricSpec, MonitorAdapter, Overview, QueryRunner, ServerInfo, Session, Snapshot } from "../../monitor/types";
 import { toBool, toNumber, toText } from "../../monitor/value";
 import { capabilitiesQuery, locksQuery, MIN_SERVER_VERSION, MONITOR_TAG, overviewQuery, sessionsQuery } from "./queries";
 
 export const MAX_SESSION_ROWS = 1000;
 export const MAX_LOCK_ROWS = 1000;
 const RESTRICTED = "<insufficient privilege>";
-
-export class UnsupportedServerError extends Error {}
 
 type Row = Record<string, unknown>;
 
@@ -21,6 +19,9 @@ export function parseServerInfo(row: Row | undefined): ServerInfo {
     database: toText(row.database_name) ?? "",
     user: toText(row.user_name) ?? "",
     canReadAllStats: toBool(row.can_read_all_stats) === true,
+    vendor: "PostgreSQL",
+    unavailable: {},
+    features: {},
   };
 }
 
@@ -37,14 +38,14 @@ export function parseOverview(row: Row | undefined): Overview {
     uptimeS: toNumber(row.uptime_s),
     maxConnections: toNumber(row.max_connections),
     reservedConnections: toNumber(row.reserved_connections),
-    inRecovery: toBool(row.in_recovery),
+    role: toBool(row.in_recovery) === null ? null : toBool(row.in_recovery) ? "standby" : "primary",
     clientConnections: toNumber(row.client_connections),
     active: visible(row.active),
     idle: visible(row.idle),
     idleInTransaction: visible(row.idle_in_transaction),
     lockWaiting: visible(row.lock_waiting),
     restrictedSessions: restricted,
-    counters: {
+    values: {
       commits: toNumber(row.commits),
       rollbacks: toNumber(row.rollbacks),
       blocksRead: toNumber(row.blocks_read),
@@ -102,22 +103,20 @@ export function parseLock(row: Row): Lock {
   };
 }
 
-async function section<T>(load: () => Promise<{ data: T; truncated: boolean }>): Promise<Section<T>> {
-  try {
-    return { ok: true, ...(await load()) };
-  } catch (error) {
-    if (isCycleFatal(error)) throw error;
-    return { ok: false, error: errorMessage(error) };
-  }
-}
-
-const list = <T>(result: QueryRows, parse: (row: Row) => T | null) => ({
-  data: result.rows.map(parse).filter((item): item is T => item !== null),
-  truncated: result.truncated,
-});
+const METRICS: MetricSpec[] = [
+  { label: "tps", kind: "rate", keys: ["commits", "rollbacks"], digits: 1, chart: true },
+  { label: "rollbacks", kind: "rate", keys: ["rollbacks"], digits: 1 },
+  { label: "cacheHit", kind: "hitRatio", hits: "blocksHit", misses: "blocksRead", unit: "percent" },
+  { label: "rowsReturned", kind: "rate", keys: ["rowsReturned"] },
+  { label: "rowsWritten", kind: "rate", keys: ["rowsWritten"] },
+  { label: "deadlocks", kind: "delta", key: "deadlocks" },
+];
 
 export const postgresAdapter: MonitorAdapter = {
   engine: "postgres",
+  dialect: "postgres",
+  metrics: METRICS,
+  extras: {},
 
   async detect(run: QueryRunner): Promise<ServerInfo> {
     return parseServerInfo((await run(capabilitiesQuery(), 1)).rows[0]);

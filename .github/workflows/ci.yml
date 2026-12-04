@@ -15,8 +15,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -24,7 +24,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-latest'
         with:
           name: dbxp
@@ -39,8 +39,8 @@ jobs:
     env:
       PG_VERSION: ${{ matrix.pg }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -49,14 +49,44 @@ jobs:
       - run: lab/scenarios.sh 120 && sleep 1
       - run: npm run test:lab
 
+  mysql-family:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - mysql:5.7
+          - mysql:8.0
+          - mysql:8.4
+          - mysql:9
+          - mariadb:10.6
+          - mariadb:10.11
+          - mariadb:11.4
+          - percona/percona-server:8.0
+          - percona/percona-server:8.4
+    env:
+      MYSQL_IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: lab/mysql/up.sh
+      - run: lab/mysql/scenarios.sh 120 && sleep 2
+      - run: npm run test:lab:mysql
+      - run: lab/mysql/replication.sh && sleep 3
+      - run: LAB_REPLICA=1 npx vitest run tests/mysql.lab.test.ts --mode lab -t replica
+
   dbx-read-only-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: t8y2/dbx
           ref: v0.6.77

@@ -1,11 +1,28 @@
 // Writes every adapter statement, for every version branch, into a directory.
+// File names starting with "mysql-" are checked with the MySQL dialect.
 import { writeFileSync } from "node:fs";
-import * as queries from "../../src/lib/adapters/postgres/queries.ts";
+import * as mysql from "../../src/lib/adapters/mysql/queries.ts";
+import * as postgres from "../../src/lib/adapters/postgres/queries.ts";
 
 const out = process.argv[2]!;
-const files: Record<string, string> = { capabilities: queries.capabilitiesQuery(), overview: queries.overviewQuery() };
+const files: Record<string, string> = { capabilities: postgres.capabilitiesQuery(), overview: postgres.overviewQuery() };
 for (const version of [120000, 130000, 140000]) {
-  files[`sessions-${version}`] = queries.sessionsQuery(version);
-  files[`locks-${version}`] = queries.locksQuery(version);
+  files[`sessions-${version}`] = postgres.sessionsQuery(version);
+  files[`locks-${version}`] = postgres.locksQuery(version);
 }
+const simple = [
+  "identityQuery", "statusQuery", "variablesQuery", "clusterQuery", "transactionsQuery", "metadataWaitsQuery",
+  "deadlockMetricQuery", "metadataLockListQuery", "analyticsQuery", "eventsQuery", "replicaCountQuery",
+] as const;
+for (const name of simple) files[`mysql-${name}`] = mysql[name]();
+for (const [name, probe] of Object.entries(mysql.probes)) files[`mysql-probe-${name}`] = probe();
+for (const timeMs of [false, true]) {
+  for (const programName of [false, true]) files[`mysql-sessions-${timeMs}-${programName}`] = mysql.sessionsQuery({ timeMs, programName });
+}
+for (const dataLocks of [false, true]) {
+  files[`mysql-lockWaits-${dataLocks}`] = mysql.lockWaitsQuery(dataLocks);
+  files[`mysql-lockList-${dataLocks}`] = mysql.lockListQuery(dataLocks);
+}
+for (const statement of ["replica", "slave", "allSlaves"] as const) files[`mysql-replica-${statement}`] = mysql.replicaStatusQuery(statement);
+files["mysql-eventDefinition"] = mysql.eventDefinitionQuery("it's`;DROP", "x'\\");
 for (const [name, sql] of Object.entries(files)) writeFileSync(`${out}/${name}.sql`, sql);

@@ -2,6 +2,16 @@
  * Engine-neutral monitoring domain. `null` always means "not available" and is
  * never replaced by zero.
  */
+import type { MessageKey } from "../i18n";
+
+/** SQL lexical family, used to mask literals correctly. */
+export type Dialect = "postgres" | "mysql";
+
+export type ExtraId = "analytics" | "scheduler" | "replication";
+
+export type UnavailableReason = "unsupportedVersion" | "privileges" | "performanceSchemaOff" | "instrumentOff" | "featureUnavailable";
+
+export type ModuleId = ExtraId | "transactions" | "lockWaits" | "metadataLocks" | "lockList";
 
 export interface ServerInfo {
   versionNum: number;
@@ -10,24 +20,19 @@ export interface ServerInfo {
   user: string;
   /** False when the server hides other users' session details. */
   canReadAllStats: boolean;
-}
-
-export interface Counters {
-  commits: number | null;
-  rollbacks: number | null;
-  blocksRead: number | null;
-  blocksHit: number | null;
-  rowsReturned: number | null;
-  rowsWritten: number | null;
-  deadlocks: number | null;
-  tempBytes: number | null;
+  /** Product name as detected from the server, for example "Percona Server". */
+  vendor: string;
+  /** Modules known to be unavailable, with the reason. Absent means usable. */
+  unavailable: Partial<Record<ModuleId, UnavailableReason>>;
+  /** Engine-specific switches decided at detection time. */
+  features: Record<string, boolean>;
 }
 
 export interface Overview {
   uptimeS: number | null;
   maxConnections: number | null;
   reservedConnections: number | null;
-  inRecovery: boolean | null;
+  role: "primary" | "standby" | "writable" | "readOnly" | null;
   clientConnections: number | null;
   active: number | null;
   idle: number | null;
@@ -35,7 +40,37 @@ export interface Overview {
   lockWaiting: number | null;
   /** Sessions whose details the current user is not allowed to read. */
   restrictedSessions: number | null;
-  counters: Counters;
+  /** Raw counters and gauges that the engine's metric specs read. */
+  values: Record<string, number | null>;
+}
+
+/** How one figure is derived from raw values. */
+export type MetricSpec = {
+  label: MessageKey;
+  section?: "overview" | "innodb";
+  chart?: boolean;
+  digits?: number;
+  unit?: "percent" | "bytes";
+} & (
+  | { kind: "value"; key: string }
+  /** Per-second change of the sum of counters. */
+  | { kind: "rate"; keys: string[] }
+  /** Increase since the previous sample. */
+  | { kind: "delta"; key: string }
+  /** hits / (hits + misses) over the interval. */
+  | { kind: "hitRatio"; hits: string; misses: string }
+  /** 1 - misses / requests over the interval. */
+  | { kind: "missRatio"; requests: string; misses: string }
+  /** (total - free) / total, from gauges. */
+  | { kind: "usedRatio"; total: string; free: string }
+);
+
+export interface TransactionDetail {
+  state: string | null;
+  isolation: string | null;
+  rowsLocked: number | null;
+  rowsModified: number | null;
+  tablesLocked: number | null;
 }
 
 export interface Session {
@@ -60,6 +95,9 @@ export interface Session {
   blockedBy: number[];
   /** True for statements issued by Database Monitor itself. */
   isMonitor: boolean;
+  /** Protocol command, for engines that report one. */
+  command?: string | null;
+  transaction?: TransactionDetail | null;
 }
 
 export interface Lock {
@@ -73,8 +111,75 @@ export interface Lock {
   waitAgeS: number | null;
 }
 
+export interface Digest {
+  schema: string | null;
+  text: string | null;
+  calls: number | null;
+  totalS: number | null;
+  avgS: number | null;
+  rowsExamined: number | null;
+  rowsSent: number | null;
+  tmpTables: number | null;
+  tmpDiskTables: number | null;
+  fullScans: number | null;
+  noIndexUsed: number | null;
+  lastSeen: string | null;
+}
+
+export interface ScheduledEvent {
+  schema: string;
+  name: string;
+  definer: string | null;
+  status: string | null;
+  type: string | null;
+  executeAt: string | null;
+  intervalValue: string | null;
+  intervalField: string | null;
+  starts: string | null;
+  ends: string | null;
+  lastExecuted: string | null;
+  timeZone: string | null;
+  /** Seconds until the next run, only when it can be derived reliably. */
+  nextInS: number | null;
+  comment: string | null;
+}
+
+export interface ReplicationChannel {
+  name: string;
+  source: string | null;
+  receiverRunning: boolean | null;
+  receiverState: string | null;
+  applierRunning: boolean | null;
+  lagS: number | null;
+  lastError: string | null;
+  gtid: string | null;
+}
+
+export interface Replication {
+  role: "source" | "replica" | "both" | "none" | null;
+  channels: ReplicationChannel[];
+  /** Connected downstream replicas; null when they cannot be counted. */
+  replicas: number | null;
+  /** Galera (wsrep) status when the server is a cluster node. */
+  cluster: Record<string, string> | null;
+}
+
+export interface SchedulerData {
+  /** Server setting, e.g. "ON", "OFF" or "DISABLED". */
+  status: string | null;
+  events: ScheduledEvent[];
+}
+
+export interface ExtraData {
+  analytics: Digest[];
+  scheduler: SchedulerData;
+  replication: Replication;
+}
+
 /** One panel's data; a failing panel never hides the others. */
-export type Section<T> = { ok: true; data: T; truncated: boolean } | { ok: false; error: string };
+export type Section<T> = { ok: true; data: T; truncated: boolean } | { ok: false; error: string; reason?: UnavailableReason };
+
+export type Extras = { [K in ExtraId]?: { takenAt: number; section: Section<ExtraData[K]> } };
 
 export interface Snapshot {
   takenAt: number;
@@ -84,14 +189,8 @@ export interface Snapshot {
   locks: Section<Lock[]> | null;
 }
 
-export interface Rates {
-  transactionsPerS: number | null;
-  rollbacksPerS: number | null;
-  cacheHitRatio: number | null;
-  rowsReturnedPerS: number | null;
-  rowsWrittenPerS: number | null;
-  newDeadlocks: number | null;
-}
+/** Derived figures keyed by metric label. */
+export type Metrics = Record<string, number | null>;
 
 export interface QueryRows {
   rows: Record<string, unknown>[];
@@ -101,8 +200,20 @@ export interface QueryRows {
 /** Runs one read-only statement on the monitored connection. */
 export type QueryRunner = (sql: string, maxRows: number) => Promise<QueryRows>;
 
+export type ExtraCollector<K extends ExtraId> = {
+  intervalMs: number;
+  /** Sampled even when its view is closed, to feed the timeline. */
+  background: boolean;
+  collect(run: QueryRunner, info: ServerInfo): Promise<{ data: ExtraData[K]; truncated: boolean }>;
+};
+
 export interface MonitorAdapter {
   readonly engine: string;
+  readonly dialect: Dialect;
+  readonly metrics: MetricSpec[];
+  readonly extras: { [K in ExtraId]?: ExtraCollector<K> };
   detect(run: QueryRunner): Promise<ServerInfo>;
   sample(run: QueryRunner, info: ServerInfo, options: { includeLocks: boolean }): Promise<Snapshot>;
+  /** Source of one scheduled event, fetched only when the user asks for it. */
+  eventDefinition?(run: QueryRunner, schema: string, name: string): Promise<string | null>;
 }

@@ -1,12 +1,19 @@
 import type { QueryDataRequest, QueryDataResult } from "../host/dbx";
 import type { MonitorAdapter, QueryRunner } from "../monitor/types";
+import { mysqlAdapter } from "./mysql/adapter";
 import { postgresAdapter } from "./postgres/adapter";
 
 export const QUERY_TIMEOUT_MS = 10_000;
 
-/** Adapters by DBX `dbType`. MySQL and MariaDB are planned, not implemented. */
+/**
+ * Adapters by DBX `dbType`. MariaDB and Percona connections are "mysql" to DBX;
+ * the adapter identifies them from the server. Other MySQL-protocol products
+ * have their own dbType in DBX and are not listed here.
+ */
+const ADAPTERS: Record<string, MonitorAdapter> = { postgres: postgresAdapter, mysql: mysqlAdapter, mariadb: mysqlAdapter };
+
 export function adapterFor(dbType: string): MonitorAdapter | null {
-  return dbType === "postgres" ? postgresAdapter : null;
+  return Object.hasOwn(ADAPTERS, dbType) ? ADAPTERS[dbType]! : null;
 }
 
 /** Binds the host data API to one connection and keys rows by column name. */

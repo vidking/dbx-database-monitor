@@ -1,14 +1,15 @@
 <script lang="ts">
   import type { Translate, MessageKey } from "../i18n";
-  import { formatDuration, UNAVAILABLE } from "../monitor/format";
+  import { formatDuration, formatNumber, UNAVAILABLE } from "../monitor/format";
   import { redactSql } from "../monitor/redact";
-  import type { Session } from "../monitor/types";
+  import type { Dialect, Session } from "../monitor/types";
   import { durationOf, isLongRunning, isStaleIdleTransaction, selectSessions, type SessionView, type SortKey } from "../monitor/views";
 
-  let { t, view, sessions, revealSql = $bindable(false), longRunningS = $bindable(60) }: {
+  let { t, view, sessions, dialect, revealSql = $bindable(false), longRunningS = $bindable(60) }: {
     t: Translate;
     view: SessionView;
     sessions: Session[];
+    dialect: Dialect;
     revealSql?: boolean;
     longRunningS?: number;
   } = $props();
@@ -36,6 +37,21 @@
 
   let rows = $derived(selectSessions(sessions, { view, search, showMonitor, sortKey, descending }));
   let selected = $derived(sessions.find((session) => session.pid === selectedPid) ?? null);
+  // Columns appear only for engines that report the field.
+  let hasCommand = $derived(sessions.some((session) => session.command));
+  let hasTransactions = $derived(view === "transactions" && sessions.some((session) => session.transaction));
+
+  function transactionFacts(session: Session): [MessageKey, string][] {
+    const trx = session.transaction;
+    if (!trx) return [];
+    return [
+      ["trxState", trx.state ?? UNAVAILABLE],
+      ["isolation", trx.isolation ?? UNAVAILABLE],
+      ["rowsLocked", formatNumber(trx.rowsLocked)],
+      ["rowsModified", formatNumber(trx.rowsModified)],
+      ["tablesLocked", formatNumber(trx.tablesLocked)],
+    ];
+  }
 
   function sortBy(key: SortKey) {
     descending = sortKey === key ? !descending : true;
@@ -45,7 +61,7 @@
   function sqlOf(session: Session): string {
     if (session.restricted) return t("restricted");
     if (!session.query) return UNAVAILABLE;
-    return revealSql ? session.query : redactSql(session.query);
+    return revealSql ? session.query : redactSql(session.query, dialect);
   }
 
   function tone(session: Session): string {
@@ -85,6 +101,10 @@
             </th>
           {/each}
           {#if view === "processes"}<th>{t("type")}</th>{/if}
+          {#if hasCommand}<th>{t("command")}</th>{/if}
+          {#if hasTransactions}
+            {#each ["trxState", "isolation", "rowsLocked", "rowsModified"] as const as label}<th>{t(label)}</th>{/each}
+          {/if}
           <th>{t("blockedBy")}</th>
           <th>{t("query")}</th>
         </tr>
@@ -101,6 +121,10 @@
             <td>{formatDuration(durationOf(session))}</td>
             <td>{formatDuration(session.xactAgeS)}</td>
             {#if view === "processes"}<td>{session.backendType ?? UNAVAILABLE}</td>{/if}
+            {#if hasCommand}<td>{session.command ?? UNAVAILABLE}</td>{/if}
+            {#if hasTransactions}
+              {#each transactionFacts(session).slice(0, 4) as [, value]}<td>{value}</td>{:else}<td colspan="4">{UNAVAILABLE}</td>{/each}
+            {/if}
             <td>{session.blockedBy.join(", ")}</td>
             <td class="query mono">{sqlOf(session)}</td>
           </tr>
@@ -118,6 +142,11 @@
       <span class="muted">{selected.client ?? UNAVAILABLE} · {selected.backendType ?? UNAVAILABLE}</span>
       <button type="button" class="close" onclick={() => (selectedPid = null)}>{t("close")}</button>
     </div>
+    {#if selected.transaction}
+      <dl>
+        {#each transactionFacts(selected) as [label, value]}<div><dt>{t(label)}</dt><dd>{value}</dd></div>{/each}
+      </dl>
+    {/if}
     <pre class="mono">{sqlOf(selected)}</pre>
     {#if selected.queryTruncated}<div class="muted">{t("queryCut")}</div>{/if}
   </section>
@@ -128,5 +157,8 @@
   .pid { height: auto; padding: 0 4px; border: 0; background: none; color: var(--dm-primary); text-decoration: underline; }
   .detail { flex-shrink: 0; }
   .close { margin-left: auto; }
-  pre { white-space: pre-wrap; word-break: break-word; max-height: 160px; overflow: auto; margin: 8px 0 0; }
+  pre { white-space: pre-wrap; word-break: break-word; height: 90px; resize: vertical; overflow: auto; margin: 8px 0 0; }
+  dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 0; }
+  dt { color: var(--dm-muted-fg); }
+  dd { margin: 0; font-weight: 600; }
 </style>

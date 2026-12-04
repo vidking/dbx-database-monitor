@@ -40,7 +40,7 @@ describe.runIf(import.meta.env.MODE === "lab")("PostgreSQL lab", () => {
     expect(snapshot.overview.data.clientConnections).toBeGreaterThan(3);
     expect(snapshot.overview.data.lockWaiting).toBeGreaterThanOrEqual(2);
     expect(snapshot.overview.data.idleInTransaction).toBeGreaterThanOrEqual(1);
-    expect(snapshot.overview.data.counters.commits).not.toBeNull();
+    expect(snapshot.overview.data.values.commits).not.toBeNull();
     expect(snapshot.locks.data.some((lock) => !lock.granted)).toBe(true);
 
     const byApp = new Map(snapshot.sessions.data.map((item) => [item.application, item]));

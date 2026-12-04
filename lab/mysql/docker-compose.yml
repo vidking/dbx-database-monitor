@@ -1,0 +1,41 @@
+# Disposable MySQL, MariaDB or Percona Server for development and testing only.
+# The plugin never needs Docker. Credentials are throwaway, ports are bound to
+# loopback and data lives in memory.
+#
+#   MYSQL_IMAGE=mariadb:11.4 lab/mysql/up.sh
+name: dbx-database-monitor-lab-mysql
+
+x-server: &server
+  image: ${MYSQL_IMAGE:-mysql:8.4}
+  environment:
+    MYSQL_ROOT_PASSWORD: lab_only_password
+    MYSQL_DATABASE: lab
+  tmpfs:
+    - /var/lib/mysql:uid=${MYSQL_UID:-999},gid=${MYSQL_UID:-999}
+  healthcheck:
+    # TCP only answers once initialisation has finished.
+    test: ["CMD-SHELL", "$$(command -v mariadb || command -v mysql) -h 127.0.0.1 -uroot -plab_only_password -e 'SELECT 1'"]
+    interval: 2s
+    retries: 90
+
+services:
+  db:
+    <<: *server
+    ports:
+      - "127.0.0.1:${LAB_MYSQL_PORT:-53306}:3306"
+    command:
+      - --server-id=1
+      - --log-bin=binlog
+      - --performance-schema=${PERFORMANCE_SCHEMA:-ON}
+      - --performance-schema-instrument=wait/lock/metadata/sql/mdl=${MDL_INSTRUMENT:-ON}
+      - --event-scheduler=ON
+      - --long-query-time=1
+  replica:
+    <<: *server
+    profiles: [replication]
+    ports:
+      - "127.0.0.1:${LAB_REPLICA_PORT:-53307}:3306"
+    command:
+      - --server-id=2
+      - --log-bin=binlog
+      - --performance-schema=ON

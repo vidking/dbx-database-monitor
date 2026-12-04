@@ -3,9 +3,9 @@
   "manifest_version": 1,
   "id": "io.github.vidking.database-monitor",
   "name": "Database Monitor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "vidking",
-  "description": "Read-only server, session, query and lock monitoring for your DBX PostgreSQL connections.",
+  "description": "Read-only server, session, query and lock monitoring for PostgreSQL, MySQL, MariaDB and Percona Server connections.",
   "icon": "assets/plugin.svg",
   "source": "https://github.com/vidking/dbx-database-monitor",
   "homepage": "https://github.com/vidking/dbx-database-monitor",
@@ -44,7 +44,7 @@
   "localizations": {
     "es": {
       "name": "Database Monitor",
-      "description": "Monitoreo de solo lectura de servidor, sesiones, consultas y bloqueos para tus conexiones PostgreSQL de DBX.",
+      "description": "Monitoreo de solo lectura de servidor, sesiones, consultas y bloqueos para conexiones PostgreSQL, MySQL, MariaDB y Percona Server.",
       "contributions": {
         "io.github.vidking.database-monitor.workbench": {
           "label": "Database Monitor",
@@ -54,7 +54,7 @@
     },
     "zh-CN": {
       "name": "数据库监控",
-      "description": "针对 DBX PostgreSQL 连接的只读服务器、会话、查询与锁监控。",
+      "description": "针对 PostgreSQL、MySQL、MariaDB 和 Percona Server 连接的只读服务器、会话、查询与锁监控。",
       "contributions": {
         "io.github.vidking.database-monitor.workbench": { "label": "数据库监控", "description": "监控数据库服务器的活动。" },
         "io.github.vidking.database-monitor.connection-menu": { "label": "数据库监控" },

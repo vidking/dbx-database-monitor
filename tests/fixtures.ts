@@ -1,4 +1,4 @@
-import type { Counters, Session } from "../src/lib/monitor/types";
+import type { Overview, Session } from "../src/lib/monitor/types";
 
 export function session(overrides: Partial<Session> & { pid: number }): Session {
   return {
@@ -24,6 +24,19 @@ export function session(overrides: Partial<Session> & { pid: number }): Session 
   };
 }
 
-export function counters(overrides: Partial<Counters> = {}): Counters {
-  return { commits: 0, rollbacks: 0, blocksRead: 0, blocksHit: 0, rowsReturned: 0, rowsWritten: 0, deadlocks: 0, tempBytes: 0, ...overrides };
+export function overview(overrides: Partial<Overview> = {}): Overview {
+  return {
+    uptimeS: 100,
+    maxConnections: 100,
+    reservedConnections: null,
+    role: "writable",
+    clientConnections: 1,
+    active: 0,
+    idle: 1,
+    idleInTransaction: 0,
+    lockWaiting: 0,
+    restrictedSessions: null,
+    values: {},
+    ...overrides,
+  };
 }
