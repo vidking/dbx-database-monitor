@@ -240,7 +240,8 @@
   .status.sampling { color: var(--dm-muted-fg); }
   .status.paused, .status.hidden, .status.retrying { color: var(--dm-warn); }
   .status.stopped { color: var(--dm-danger); }
-  .tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--dm-border); flex-shrink: 0; }
+  /* Wrap rather than scroll: WebKitGTK's overlay scrollbar covers the tabs and takes their clicks. */
+  .tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--dm-border); flex-shrink: 0; }
   .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; }
   .tabs button[aria-current="page"] { border-bottom-color: var(--dm-primary); font-weight: 600; }
   main { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
