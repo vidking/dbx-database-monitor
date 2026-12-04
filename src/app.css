@@ -57,6 +57,11 @@ label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap
 
 /* The minimum keeps rows usable in a short dock; the view scrolls instead. */
 .table-wrap { overflow: auto; border: 1px solid var(--dm-border); border-radius: var(--dm-radius); flex: 0 1 auto; min-height: 170px; height: max-content; }
+/*
+ * A table below other content scrolls with the page. As a nested scroll box,
+ * WebKitGTK leaves rows unpainted when it fills in after the view is shown.
+ */
+.table-wrap.flow { overflow: visible; flex: none; min-height: 0; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th, td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--dm-border); white-space: nowrap; }
 th { position: sticky; top: 0; background: var(--dm-bg); color: var(--dm-muted-fg); font-weight: 600; }

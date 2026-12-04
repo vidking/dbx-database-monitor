@@ -38,7 +38,7 @@
   {#if locks.length === 0}
     <div class="muted">{t("noRows")}</div>
   {:else}
-    <div class="table-wrap">
+    <div class="table-wrap flow">
       <table>
         <thead>
           <tr>
