@@ -1,4 +1,5 @@
 import { classifyError, errorMessage, type ErrorKind } from "./errors";
+import { EVENT_LIMIT, EventTracker, type MonitorEvent } from "./events";
 import { Poller } from "./poller";
 import { computeRates, type CounterSample } from "./rates";
 import type { MonitorAdapter, QueryRunner, Rates, ServerInfo, Snapshot } from "./types";
@@ -18,12 +19,14 @@ export interface MonitorState {
   snapshot: Snapshot | null;
   rates: Rates | null;
   history: HistoryPoint[];
+  /** Timeline derived from samples; kept in memory only. */
+  events: MonitorEvent[];
   error: { kind: ErrorKind; message: string } | null;
   /** Set while a cycle is in flight. */
   sampling: boolean;
 }
 
-const EMPTY: MonitorState = { info: null, snapshot: null, rates: null, history: [], error: null, sampling: false };
+const EMPTY: MonitorState = { info: null, snapshot: null, rates: null, history: [], events: [], error: null, sampling: false };
 
 /**
  * Owns the sampling lifecycle of one connection. Switching connections means
@@ -35,6 +38,9 @@ export class MonitorController {
   private previous: CounterSample | null = null;
   private readonly poller: Poller;
   private includeLocks = false;
+  private longQueryS = 60;
+  private redetect = false;
+  private readonly tracker = new EventTracker();
   private disposed = false;
 
   constructor(
@@ -56,6 +62,14 @@ export class MonitorController {
 
   resume(reason: "user" | "hidden"): void {
     this.poller.resume(reason);
+  }
+
+  setLongQueryThreshold(seconds: number): void {
+    this.longQueryS = seconds;
+  }
+
+  clearEvents(): void {
+    this.publish({ events: [] });
   }
 
   setInterval(intervalMs: number): void {
@@ -89,7 +103,8 @@ export class MonitorController {
     // A disposed controller must not issue further statements mid-cycle.
     const run: QueryRunner = (sql, maxRows) => (this.disposed ? Promise.reject(new Error("Monitor disposed")) : this.run(sql, maxRows));
     try {
-      const info = this.state.info ?? (await this.adapter.detect(run));
+      const info = this.state.info && !this.redetect ? this.state.info : await this.adapter.detect(run);
+      this.redetect = false;
       this.publish({ info });
       const snapshot = await this.adapter.sample(run, info, { includeLocks: this.includeLocks });
       this.accept(snapshot);
@@ -97,8 +112,13 @@ export class MonitorController {
       const kind = classifyError(error);
       // Rates across an outage would be misleading.
       this.previous = null;
-      // After a reconnect the server may be a different version or role.
-      this.publish({ sampling: false, error: { kind, message: errorMessage(error) }, ...(kind === "closed" ? { info: null } : {}) });
+      // After a reconnect the server may be a different version or role. The
+      // old description stays on screen next to the stale values meanwhile.
+      if (kind === "closed") this.redetect = true;
+      // Denial and missing privileges say nothing about the server being reachable.
+      const outage = kind === "closed" || kind === "timeout" || kind === "other";
+      const events = outage ? this.record(this.tracker.lost(Date.now())) : this.state.events;
+      this.publish({ sampling: false, error: { kind, message: errorMessage(error) }, events });
       if (kind === "denied") this.poller.pause("halted");
       throw error;
     }
@@ -121,6 +141,11 @@ export class MonitorController {
       clientConnections: overview?.clientConnections ?? null,
       lockWaiting: overview?.lockWaiting ?? null,
     };
-    this.publish({ snapshot, rates, history: [...this.state.history, point].slice(-HISTORY_LIMIT), error: null, sampling: false });
+    const events = this.record(this.tracker.observe(snapshot, this.longQueryS));
+    this.publish({ snapshot, rates, events, history: [...this.state.history, point].slice(-HISTORY_LIMIT), error: null, sampling: false });
+  }
+
+  private record(added: MonitorEvent[]): MonitorEvent[] {
+    return added.length === 0 ? this.state.events : [...this.state.events, ...added].slice(-EVENT_LIMIT);
   }
 }

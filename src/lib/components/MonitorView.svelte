@@ -11,6 +11,7 @@
   import Locks from "./Locks.svelte";
   import Overview from "./Overview.svelte";
   import SessionTable from "./SessionTable.svelte";
+  import Timeline from "./Timeline.svelte";
   import Waits from "./Waits.svelte";
 
   let { plugin, target, t, surface, connections, onpick }: {
@@ -22,7 +23,7 @@
     onpick: (id: string) => void;
   } = $props();
 
-  type Tab = "overview" | SessionView | "locks" | "waits";
+  type Tab = "overview" | SessionView | "locks" | "waits" | "timeline";
   const tabs: [Tab, MessageKey][] = [
     ["overview", "tabOverview"],
     ["sessions", "tabSessions"],
@@ -31,6 +32,7 @@
     ["locks", "tabLocks"],
     ["waits", "tabWaits"],
     ["processes", "tabProcesses"],
+    ["timeline", "tabTimeline"],
   ];
   const errorKeys: Record<ErrorKind, MessageKey> = {
     denied: "errorDenied",
@@ -43,16 +45,17 @@
 
   let root: HTMLElement;
   let controller: MonitorController | undefined;
-  let monitor = $state.raw<MonitorState>({ info: null, snapshot: null, rates: null, history: [], error: null, sampling: false });
+  let monitor = $state.raw<MonitorState>({ info: null, snapshot: null, rates: null, history: [], events: [], error: null, sampling: false });
   let tab = $state<Tab>("overview");
   let intervalS = $state(5);
   let userPaused = $state(false);
   let hidden = $state(false);
   let revealSql = $state(false);
+  let longQueryS = $state(60);
   let dockError = $state("");
 
   let status = $derived<MessageKey>(
-    monitor.error?.kind === "denied" ? "stopped" : userPaused ? "paused" : hidden ? "hidden" : monitor.error ? "retrying" : "live",
+    monitor.error?.kind === "denied" ? "stopped" : userPaused ? "paused" : hidden ? "hidden" : monitor.error ? "retrying" : monitor.snapshot ? "live" : "sampling",
   );
   let sessions = $derived(monitor.snapshot?.sessions);
   let overview = $derived(monitor.snapshot?.overview);
@@ -76,6 +79,11 @@
   $effect(() => {
     const include = tab === "locks";
     untrack(() => controller?.setIncludeLocks(include));
+  });
+
+  $effect(() => {
+    const seconds = longQueryS;
+    untrack(() => controller?.setLongQueryThreshold(seconds));
   });
 
   onMount(() => {
@@ -134,6 +142,7 @@
     <div class="notice error" role="alert">
       <strong>{t(errorKeys[monitor.error.kind])}</strong>
       <div class="muted">{monitor.error.message}</div>
+      {#if monitor.error.kind === "denied"}<div>{t("deniedHint")}</div>{/if}
       {#if monitor.snapshot}<div>{t("staleData")}</div>{/if}
     </div>
   {/if}
@@ -146,10 +155,13 @@
   </nav>
 
   <main>
-    {#if !monitor.snapshot}
-      <div class="empty">{monitor.error ? t(errorKeys[monitor.error.kind]) : t("sampling")}</div>
+    {#if tab === "timeline"}
+      <Timeline {t} events={monitor.events} bind:revealSql bind:longQueryS onclear={() => controller?.clearEvents()} />
+    {:else if !monitor.snapshot}
+      <!-- A failure is already explained by the notice above. -->
+      {#if !monitor.error}<div class="empty">{t("sampling")}</div>{/if}
     {:else if tab === "overview"}
-      <Overview {t} info={monitor.info} section={monitor.snapshot.overview} rates={monitor.rates} history={monitor.history} />
+      <Overview {t} compact={surface === "dock"} info={monitor.info} section={monitor.snapshot.overview} rates={monitor.rates} history={monitor.history} />
     {:else if !sessions?.ok}
       <p class="notice error">{t("sectionFailed", { error: sessions?.error ?? "" })}</p>
     {:else}
@@ -159,7 +171,7 @@
       {:else if tab === "waits"}
         <Waits {t} sessions={sessions.data} />
       {:else}
-        {#key tab}<SessionTable {t} view={tab} sessions={sessions.data} bind:revealSql />{/key}
+        {#key tab}<SessionTable {t} view={tab} sessions={sessions.data} bind:revealSql bind:longRunningS={longQueryS} />{/key}
       {/if}
     {/if}
   </main>
@@ -171,6 +183,7 @@
   .spacer { flex: 1; }
   .notice { margin: 0; }
   .status.live { color: #16a34a; }
+  .status.sampling { color: var(--dm-muted-fg); }
   .status.paused, .status.hidden, .status.retrying { color: var(--dm-warn); }
   .status.stopped { color: var(--dm-danger); }
   .tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--dm-border); flex-shrink: 0; }

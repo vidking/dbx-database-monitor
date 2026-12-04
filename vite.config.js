@@ -8,5 +8,11 @@ export default defineConfig({
     svelte(),
     { name: "dbx-build-signal", closeBundle() { console.log("DBX_UI_BUILD_SUCCESS"); } },
   ],
-  build: { outDir: "ui", emptyOutDir: true, modulePreload: false },
+  build: {
+    outDir: "ui",
+    emptyOutDir: true,
+    modulePreload: false,
+    // The sandboxed plugin document only accepts inlined fonts.
+    assetsInlineLimit: 64 * 1024,
+  },
 });

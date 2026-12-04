@@ -5,12 +5,14 @@
   import type { Overview, Rates, Section, ServerInfo } from "../monitor/types";
   import Chart from "./Chart.svelte";
 
-  let { t, info, section, rates, history }: {
+  let { t, info, section, rates, history, compact = false }: {
     t: Translate;
     info: ServerInfo | null;
     section: Section<Overview>;
     rates: Rates | null;
     history: HistoryPoint[];
+    /** Short surfaces such as the bottom dock. */
+    compact?: boolean;
   } = $props();
 
   let data = $derived(section.ok ? section.data : null);
@@ -22,6 +24,7 @@
 {#if !section.ok}
   <p class="notice error">{t("sectionFailed", { error: section.error })}</p>
 {:else if data}
+  <div class="overview" class:compact>
   <dl class="card facts">
     <div><dt>{t("version")}</dt><dd>{info?.version ?? UNAVAILABLE}</dd></div>
     <div><dt>{t("database")}</dt><dd>{info?.database ?? UNAVAILABLE}</dd></div>
@@ -32,7 +35,9 @@
 
   <div class="card">
     <div class="usage-head"><span class="muted">{t("connectionUse")}</span><strong>{formatPercent(usage)}</strong></div>
-    <meter min="0" max="1" high="0.8" optimum="0" value={usage ?? 0} aria-label={t("connectionUse")}></meter>
+    <div class="bar" role="meter" aria-label={t("connectionUse")} aria-valuemin="0" aria-valuemax="100" aria-valuenow={usage === null ? undefined : Math.round(usage * 100)}>
+      <span class:high={usage !== null && usage >= 0.8} style:width="{(usage ?? 0) * 100}%"></span>
+    </div>
     <div class="muted">
       {t("connectionUseDetail", {
         used: formatNumber(data.clientConnections),
@@ -59,21 +64,34 @@
   </div>
 
   <div class="charts">
-    <Chart label={t("tps")} values={history.map((point) => point.transactionsPerS)} empty={t("noChart")} digits={1} />
-    <Chart label={t("active")} values={history.map((point) => point.active)} empty={t("noChart")} />
-    <Chart label={t("connections")} values={history.map((point) => point.clientConnections)} empty={t("noChart")} />
-    <Chart label={t("lockWaiting")} values={history.map((point) => point.lockWaiting)} empty={t("noChart")} />
+    <Chart label={t("tps")} values={history.map((point) => point.transactionsPerS)} empty={t("noChart")} unavailable={t("chartUnavailable")} digits={1} />
+    <Chart label={t("active")} values={history.map((point) => point.active)} empty={t("noChart")} unavailable={t("chartUnavailable")} />
+    <Chart label={t("connections")} values={history.map((point) => point.clientConnections)} empty={t("noChart")} unavailable={t("chartUnavailable")} />
+    <Chart label={t("lockWaiting")} values={history.map((point) => point.lockWaiting)} empty={t("noChart")} unavailable={t("chartUnavailable")} />
   </div>
-  <div class="muted">{t("chartHint")}</div>
+  <div class="muted hint">{t("chartHint")}</div>
+  </div>
 {/if}
 
 <style>
+  .overview { display: flex; flex-direction: column; gap: 8px; }
+  .bar { height: 6px; margin: 6px 0; border-radius: 999px; background: var(--dm-muted); overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: inherit; background: var(--dm-primary); }
+  .bar span.high { background: var(--dm-danger); }
+  /* In the dock the live values come first and the static facts shrink to a line. */
+  .compact { gap: 6px; }
+  .compact .facts { gap: 2px 16px; padding: 4px 10px; font-size: 12px; }
+  .compact .facts div { display: flex; gap: 5px; }
+  .compact .card { padding: 5px 10px; }
+  .compact .big { font-size: 15px; }
+  .compact .bar { margin: 3px 0; }
+  .compact .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+  .compact .hint { display: none; }
   .facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
   dt { color: var(--dm-muted-fg); }
   dd { margin: 0; font-weight: 600; }
   .usage-head { display: flex; justify-content: space-between; }
-  meter { width: 100%; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
   .charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
   .big { font-size: 20px; }
 </style>

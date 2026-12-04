@@ -1,0 +1,13 @@
+/*
+ * DBX names "Geist Variable" in its --font-sans token, but its web font cannot
+ * reach the sandboxed plugin document. Declaring the same family here matches
+ * the host by default, and a user-chosen interface font still takes precedence.
+ * Geist is licensed under OFL-1.1 (assets/geist-OFL.txt).
+ */
+@font-face {
+  font-family: "Geist Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2-variations");
+}

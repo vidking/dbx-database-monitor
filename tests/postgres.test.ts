@@ -78,6 +78,32 @@ describe("monitor controller", () => {
     vi.useRealTimers();
   });
 
+  it("keeps the server description beside stale values while the connection is closed", async () => {
+    vi.useFakeTimers();
+    const healthy = fakeRunner();
+    let closed = false;
+    let state: MonitorState | undefined;
+    const controller = new MonitorController(
+      postgresAdapter,
+      (sql, maxRows) => (closed ? Promise.reject(new Error("Connection is not open")) : healthy(sql, maxRows)),
+      1000,
+      (next) => (state = next),
+    );
+    controller.start();
+    await vi.advanceTimersByTimeAsync(0);
+    closed = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(state?.error?.kind).toBe("closed");
+    expect(state?.info?.version).toBe("17.2");
+    expect(state?.events.map((event) => event.type)).toEqual(["connection_lost"]);
+    closed = false;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(state?.error).toBeNull();
+    expect(state?.events.map((event) => event.type)).toContain("connection_recovered");
+    controller.dispose();
+    vi.useRealTimers();
+  });
+
   it("publishes nothing and sends nothing more after disposal", async () => {
     let release!: () => void;
     const inner = fakeRunner();

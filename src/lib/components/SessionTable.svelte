@@ -5,11 +5,12 @@
   import type { Session } from "../monitor/types";
   import { durationOf, isLongRunning, isStaleIdleTransaction, selectSessions, type SessionView, type SortKey } from "../monitor/views";
 
-  let { t, view, sessions, revealSql = $bindable(false) }: {
+  let { t, view, sessions, revealSql = $bindable(false), longRunningS = $bindable(60) }: {
     t: Translate;
     view: SessionView;
     sessions: Session[];
     revealSql?: boolean;
+    longRunningS?: number;
   } = $props();
 
   const RENDER_LIMIT = 500;
@@ -30,7 +31,6 @@
   let sortKey = $state<SortKey>(view === "transactions" ? "xact" : view === "processes" ? "pid" : "duration");
   // svelte-ignore state_referenced_locally
   let descending = $state(view !== "processes");
-  let longRunningS = $state(60);
   let idleTxS = $state(60);
   let selectedPid = $state<number | null>(null);
 
