@@ -1,0 +1,10 @@
+node_modules/
+/ui/
+/dist/
+/coverage/
+/.dbx-dev/
+.dbx-repository-signing-key.env
+/release-candidates.json
+.env
+.DS_Store
+*.log

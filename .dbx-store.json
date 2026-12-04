@@ -1,0 +1,14 @@
+{
+  "name": "Database Monitor",
+  "description": "Read-only server, session, query and lock monitoring for your DBX PostgreSQL connections.",
+  "icon": "assets/plugin.svg",
+  "tags": ["monitoring", "postgresql", "observability"],
+  "permissions": ["host.data:read", "host.connections:read", "host.workbench"],
+  "source": "https://github.com/vidking/dbx-database-monitor",
+  "homepage": "https://github.com/vidking/dbx-database-monitor",
+  "license": "MIT",
+  "releaseNotes": "Initial release: PostgreSQL server overview, sessions, active queries, transactions, locks, blocking tree and wait events.",
+  "localizations": {
+    "zh-CN": { "name": "数据库监控", "description": "针对 DBX PostgreSQL 连接的只读服务器、会话、查询与锁监控。" }
+  }
+}
