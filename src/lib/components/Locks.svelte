@@ -52,7 +52,7 @@
               <td>{lock.lockType}</td>
               <td>{lock.mode}</td>
               <td>{lock.database ?? UNAVAILABLE}</td>
-              <td>{lock.relation ?? lock.transactionId ?? UNAVAILABLE}</td>
+              <td>{lock.relation ?? (lock.transactionId ? `xid ${lock.transactionId}` : UNAVAILABLE)}</td>
               <td>{t(lock.granted ? "granted" : "waiting")}</td>
               <td>{lock.granted ? UNAVAILABLE : formatDuration(lock.waitAgeS)}</td>
             </tr>

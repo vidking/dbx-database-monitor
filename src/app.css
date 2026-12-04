@@ -46,7 +46,8 @@ label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap
 .notice.error { border-left-color: var(--dm-danger); }
 .empty { margin: auto; padding: 24px; text-align: center; color: var(--dm-muted-fg); }
 
-.table-wrap { overflow: auto; border: 1px solid var(--dm-border); border-radius: var(--dm-radius); min-height: 0; }
+/* The minimum keeps rows usable in a short dock; the view scrolls instead. */
+.table-wrap { overflow: auto; border: 1px solid var(--dm-border); border-radius: var(--dm-radius); flex: 0 1 auto; min-height: 170px; height: max-content; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th, td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--dm-border); white-space: nowrap; }
 th { position: sticky; top: 0; background: var(--dm-bg); color: var(--dm-muted-fg); font-weight: 600; }

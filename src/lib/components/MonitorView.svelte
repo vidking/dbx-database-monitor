@@ -102,7 +102,7 @@
   });
 </script>
 
-<div class="view" bind:this={root}>
+<div class="view" class:dock={surface === "dock"} bind:this={root}>
   <header class="toolbar">
     <select aria-label={t("connection")} value={target.connectionId} onchange={(event) => onpick(event.currentTarget.value)}>
       {#if !connections.some((connection) => connection.id === target.connectionId)}
@@ -113,7 +113,7 @@
       {/each}
     </select>
     {#if monitor.info}<span class="muted">PostgreSQL {monitor.info.version} · {monitor.info.database}</span>{/if}
-    <span class="status {status}" role="status">● {t(status)}</span>
+    <span class="status {status}" role="status" title={t("sampleNote")}>● {t(status)}</span>
     {#if monitor.snapshot}
       <span class="muted">{t("updatedAt", { time: new Date(monitor.snapshot.takenAt).toLocaleTimeString() })}</span>
     {/if}
@@ -178,4 +178,6 @@
   .tabs button[aria-current="page"] { border-bottom-color: var(--dm-primary); font-weight: 600; }
   main { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
   footer { font-size: 11px; flex-shrink: 0; }
+  .dock { gap: 4px; padding: 6px 8px; }
+  .dock footer { display: none; }
 </style>
