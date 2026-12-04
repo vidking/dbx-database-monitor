@@ -1,0 +1,181 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import { adapterFor, createRunner } from "../adapters/registry";
+  import type { ConnectionTarget, WorkbenchContext } from "../host/context";
+  import { DOCK_COMMAND_ID, type DbxPlugin, type HostConnection } from "../host/dbx";
+  import { watchVisibility } from "../host/visibility";
+  import type { MessageKey, Translate } from "../i18n";
+  import { MonitorController, type MonitorState } from "../monitor/controller";
+  import { errorMessage, type ErrorKind } from "../monitor/errors";
+  import type { SessionView } from "../monitor/views";
+  import Locks from "./Locks.svelte";
+  import Overview from "./Overview.svelte";
+  import SessionTable from "./SessionTable.svelte";
+  import Waits from "./Waits.svelte";
+
+  let { plugin, target, t, surface, connections, onpick }: {
+    plugin: DbxPlugin;
+    target: ConnectionTarget;
+    t: Translate;
+    surface: WorkbenchContext["surface"];
+    connections: HostConnection[];
+    onpick: (id: string) => void;
+  } = $props();
+
+  type Tab = "overview" | SessionView | "locks" | "waits";
+  const tabs: [Tab, MessageKey][] = [
+    ["overview", "tabOverview"],
+    ["sessions", "tabSessions"],
+    ["queries", "tabQueries"],
+    ["transactions", "tabTransactions"],
+    ["locks", "tabLocks"],
+    ["waits", "tabWaits"],
+    ["processes", "tabProcesses"],
+  ];
+  const errorKeys: Record<ErrorKind, MessageKey> = {
+    denied: "errorDenied",
+    closed: "errorClosed",
+    timeout: "errorTimeout",
+    permission: "errorPermission",
+    other: "errorOther",
+  };
+  const intervals = [2, 5, 10, 30, 60];
+
+  let root: HTMLElement;
+  let controller: MonitorController | undefined;
+  let monitor = $state.raw<MonitorState>({ info: null, snapshot: null, rates: null, history: [], error: null, sampling: false });
+  let tab = $state<Tab>("overview");
+  let intervalS = $state(5);
+  let userPaused = $state(false);
+  let hidden = $state(false);
+  let revealSql = $state(false);
+  let dockError = $state("");
+
+  let status = $derived<MessageKey>(
+    monitor.error?.kind === "denied" ? "stopped" : userPaused ? "paused" : hidden ? "hidden" : monitor.error ? "retrying" : "live",
+  );
+  let sessions = $derived(monitor.snapshot?.sessions);
+  let overview = $derived(monitor.snapshot?.overview);
+  let restricted = $derived(overview?.ok ? (overview.data.restrictedSessions ?? 0) : 0);
+
+  function togglePause() {
+    userPaused = !userPaused;
+    if (userPaused) controller?.pause("user");
+    else controller?.resume("user");
+  }
+
+  async function openDock() {
+    try {
+      const result = await plugin.executeCommand(DOCK_COMMAND_ID, { ...target });
+      dockError = result.error ?? "";
+    } catch (error) {
+      dockError = errorMessage(error);
+    }
+  }
+
+  $effect(() => {
+    const include = tab === "locks";
+    untrack(() => controller?.setIncludeLocks(include));
+  });
+
+  onMount(() => {
+    // The parent recreates this component per connection, so these are stable.
+    const instance = new MonitorController(
+      adapterFor(target.dbType)!,
+      createRunner((request) => plugin.queryData(request), target.connectionId, target.database),
+      intervalS * 1000,
+      (next) => (monitor = next),
+    );
+    controller = instance;
+    const stopWatching = watchVisibility(root, (visible) => {
+      hidden = !visible;
+      if (visible) instance.resume("hidden");
+      else instance.pause("hidden");
+    });
+    const offClose = plugin.workbench?.onClose(() => instance.dispose());
+    instance.start();
+    return () => {
+      offClose?.();
+      stopWatching();
+      instance.dispose();
+    };
+  });
+</script>
+
+<div class="view" bind:this={root}>
+  <header class="toolbar">
+    <select aria-label={t("connection")} value={target.connectionId} onchange={(event) => onpick(event.currentTarget.value)}>
+      {#if !connections.some((connection) => connection.id === target.connectionId)}
+        <option value={target.connectionId}>{target.name || target.connectionId}</option>
+      {/if}
+      {#each connections as connection (connection.id)}
+        <option value={connection.id}>{connection.name}</option>
+      {/each}
+    </select>
+    {#if monitor.info}<span class="muted">PostgreSQL {monitor.info.version} · {monitor.info.database}</span>{/if}
+    <span class="status {status}" role="status">● {t(status)}</span>
+    {#if monitor.snapshot}
+      <span class="muted">{t("updatedAt", { time: new Date(monitor.snapshot.takenAt).toLocaleTimeString() })}</span>
+    {/if}
+    <span class="spacer"></span>
+    <label>
+      {t("refreshEvery")}
+      <select bind:value={intervalS} onchange={() => controller?.setInterval(intervalS * 1000)}>
+        {#each intervals as seconds}<option value={seconds}>{seconds} s</option>{/each}
+      </select>
+    </label>
+    <button type="button" onclick={togglePause}>{t(userPaused ? "resume" : "pause")}</button>
+    <button type="button" disabled={monitor.sampling} onclick={() => controller?.refresh()}>{t("refresh")}</button>
+    {#if surface === "tab"}<button type="button" onclick={openDock}>{t("openDock")}</button>{/if}
+  </header>
+
+  {#if dockError}<p class="notice error">{dockError}</p>{/if}
+  {#if monitor.error}
+    <div class="notice error" role="alert">
+      <strong>{t(errorKeys[monitor.error.kind])}</strong>
+      <div class="muted">{monitor.error.message}</div>
+      {#if monitor.snapshot}<div>{t("staleData")}</div>{/if}
+    </div>
+  {/if}
+  {#if restricted > 0}<p class="notice">{t("limitedVisibility", { count: restricted })}</p>{/if}
+
+  <nav class="tabs">
+    {#each tabs as [id, label]}
+      <button type="button" aria-current={tab === id ? "page" : undefined} onclick={() => (tab = id)}>{t(label)}</button>
+    {/each}
+  </nav>
+
+  <main>
+    {#if !monitor.snapshot}
+      <div class="empty">{monitor.error ? t(errorKeys[monitor.error.kind]) : t("sampling")}</div>
+    {:else if tab === "overview"}
+      <Overview {t} info={monitor.info} section={monitor.snapshot.overview} rates={monitor.rates} history={monitor.history} />
+    {:else if !sessions?.ok}
+      <p class="notice error">{t("sectionFailed", { error: sessions?.error ?? "" })}</p>
+    {:else}
+      {#if sessions.truncated}<p class="notice">{t("truncated")}</p>{/if}
+      {#if tab === "locks"}
+        <Locks {t} section={monitor.snapshot.locks} sessions={sessions.data} {revealSql} />
+      {:else if tab === "waits"}
+        <Waits {t} sessions={sessions.data} />
+      {:else}
+        {#key tab}<SessionTable {t} view={tab} sessions={sessions.data} bind:revealSql />{/key}
+      {/if}
+    {/if}
+  </main>
+  <footer class="muted">{t("sampleNote")}</footer>
+</div>
+
+<style>
+  .view { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 10px 12px; overflow: hidden; }
+  .spacer { flex: 1; }
+  .notice { margin: 0; }
+  .status.live { color: #16a34a; }
+  .status.paused, .status.hidden, .status.retrying { color: var(--dm-warn); }
+  .status.stopped { color: var(--dm-danger); }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--dm-border); flex-shrink: 0; }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; }
+  .tabs button[aria-current="page"] { border-bottom-color: var(--dm-primary); font-weight: 600; }
+  main { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  footer { font-size: 11px; flex-shrink: 0; }
+</style>
