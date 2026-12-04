@@ -14,7 +14,7 @@ DBX host ── queryData (read-only, user-consented) ──┐
 | Path | Responsibility |
 | --- | --- |
 | `src/lib/host/` | Bridge types, context parsing, visibility detection |
-| `src/lib/monitor/` | Engine-neutral domain: polling, rates, blocking tree, filters, redaction |
+| `src/lib/monitor/` | Engine-neutral domain: polling, rates, blocking tree, event timeline, filters, redaction |
 | `src/lib/adapters/<engine>/` | SQL and row parsing for one engine |
 | `src/lib/components/` | UI |
 
@@ -38,6 +38,10 @@ detect capabilities from the server (`SELECT VERSION()`, available tables); DBX
   as gaps. Without `pg_read_all_stats`, state-based counts are withheld.
 - **Per-section failure.** One unreadable view does not blank the others.
 - **No persisted settings**, which avoids `host.storage`.
+- **Events are derived, not captured.** See [EVENT_MONITOR.md](EVENT_MONITOR.md).
+- **Bundled font.** The sandboxed frame does not receive DBX's web font, so the
+  same family is inlined.
+- **No nested scroll box for the lock list.** WebKitGTK left its rows unpainted.
 
 ## Security
 
@@ -67,7 +71,7 @@ detect capabilities from the server (`SELECT VERSION()`, available tables); DBX
 - **Polling is sampling, not event capture.** Statements that start and finish
   between samples are never seen. Navicat-style Event Monitor (a complete log of
   server events) is **not** provided; DBX's observation bus only covers activity
-  inside DBX.
+  inside DBX. The sampled timeline is not a substitute for it.
 - Query text is bounded by the server's `track_activity_query_size` and cut at
   4000 characters.
 - Sessions and locks are capped at 1000 rows; the UI renders 500.

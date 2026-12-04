@@ -81,3 +81,13 @@ None of these steps has been performed. They require explicit authorization.
 - **`examples/activity-monitor`**: same observation bus, same limitation.
 - **Navicat**: used only as a functional reference, from general knowledge of its
   Server, Event and Process Monitor tools. No code or assets were copied.
+
+## Found when running in DBX Desktop 0.6.77
+
+- On Linux, permission dialogs run `zenity`; without it consent is silently
+  refused.
+- DBX closes a connection after a query timeout, and the sidebar may still show
+  it as connected. Plugin queries then fail with "Connection is not open".
+- DBX passes its font names to the plugin frame, not the font files.
+- DBX caches a plugin's UI until it is restarted or the plugin is reinstalled.
+
