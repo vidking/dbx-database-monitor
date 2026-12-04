@@ -4,17 +4,21 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22.13.0" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "build": "vite build",
     "build:watch": "vite build --watch",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
+    "test:lab": "vitest run tests/postgres.lab.test.ts --mode lab",
     "package": "npm run build && dbx-plugin package ."
   },
   "devDependencies": {
     "@dbx-app/plugin-cli": "0.1.11",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^22.20.7",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "~5.9.3",

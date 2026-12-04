@@ -1,0 +1,20 @@
+# Disposable PostgreSQL for development and testing only. The plugin never
+# needs Docker. Credentials are throwaway and the port is bound to loopback.
+name: dbx-database-monitor-lab
+services:
+  postgres:
+    image: postgres:${PG_VERSION:-17}-alpine
+    environment:
+      POSTGRES_USER: lab_admin
+      POSTGRES_PASSWORD: lab_only_password
+      POSTGRES_DB: lab
+    ports:
+      - "127.0.0.1:${LAB_PORT:-55432}:5432"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lab_admin", "-d", "lab"]
+      interval: 1s
+      retries: 60

@@ -1,0 +1,12 @@
+[package]
+name = "dbx-gate-check"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# run.sh places a DBX checkout next to this crate.
+dbx-sql-core = { path = "../dbx/crates/dbx-sql-core" }
+dbx-types = { path = "../dbx/crates/dbx-types", default-features = false }
+
+[workspace]
