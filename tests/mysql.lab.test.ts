@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { mysqlAdapter } from "../src/lib/adapters/mysql/adapter";
 import { buildBlockingTree } from "../src/lib/monitor/blocking";
+import { withRates } from "../src/lib/monitor/catalog";
 import type { QueryRunner, Session } from "../src/lib/monitor/types";
 
 const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
@@ -78,7 +79,10 @@ describe.runIf(import.meta.env.MODE === "lab")("MySQL family lab", () => {
     expect(overview.values.Questions).toBeGreaterThan(0);
     expect(overview.values.Innodb_buffer_pool_pages_total).toBeGreaterThan(0);
     expect(overview.values.deadlocks).not.toBeNull();
-    expect(overview.lockWaiting).toBeGreaterThanOrEqual(3);
+    // Galera runs DDL in total order and aborts the transaction in its way, so
+    // the metadata lock wait of the scenario never exists there.
+    const metadataWait = !info.features.wsrep;
+    expect(overview.lockWaiting).toBeGreaterThanOrEqual(metadataWait ? 3 : 2);
     expect(overview.idleInTransaction).toBeGreaterThanOrEqual(1);
 
     expect(byUser(sessions, "lab_long")?.queryAgeS).toBeGreaterThan(0);
@@ -93,10 +97,11 @@ describe.runIf(import.meta.env.MODE === "lab")("MySQL family lab", () => {
     const root = tree.find((node) => node.session?.user === "lab_blocker");
     expect(root?.blocked[0]?.session?.user).toBe("lab_waiter");
     expect(root?.blocked[0]?.blocked[0]?.session?.user).toBe("lab_second");
-    const metadata = tree.find((node) => node.session?.user === "lab_reader");
-    expect(metadata?.blocked[0]?.session?.user).toBe("lab_ddl");
-
-    expect(locks.some((lock) => !lock.granted && lock.lockType === "METADATA" && lock.relation === "catalog")).toBe(true);
+    if (metadataWait) {
+      const metadata = tree.find((node) => node.session?.user === "lab_reader");
+      expect(metadata?.blocked[0]?.session?.user).toBe("lab_ddl");
+      expect(locks.some((lock) => !lock.granted && lock.lockType === "METADATA" && lock.relation === "catalog")).toBe(true);
+    }
     expect(locks.some((lock) => !lock.granted && lock.lockType === "RECORD")).toBe(true);
   }, 60_000);
 
@@ -118,6 +123,32 @@ describe.runIf(import.meta.env.MODE === "lab")("MySQL family lab", () => {
 
     const replication = await mysqlAdapter.extras.replication!.collect(run, info);
     expect(replication.data.channels).toEqual([]);
+  }, 60_000);
+
+  it("reads variables and status", async () => {
+    const info = await mysqlAdapter.detect(run);
+    const variables = await mysqlAdapter.extras.variables!.collect(run, info);
+    expect(variables.truncated).toBe(false);
+    expect(variables.data.length).toBeGreaterThan(300);
+    expect(variables.data.find((item) => item.name === "max_connections")?.value).toMatch(/^\d+$/);
+
+    const first = await mysqlAdapter.extras.status!.collect(run, info);
+    expect(first.truncated).toBe(false);
+    expect(first.data.uptimeS).toBeGreaterThan(0);
+    const items = new Map(first.data.items.map((item) => [item.name, item]));
+    for (const name of ["Threads_connected", "Max_used_connections", "Questions", "Slow_queries", "Bytes_received", "Com_select", "Innodb_row_lock_waits"]) {
+      expect(items.get(name)?.value, name).toBeDefined();
+    }
+    expect(items.get("Questions")?.kind).toBe("counter");
+    expect(items.get("Threads_connected")?.kind).toBe("gauge");
+    const second = await mysqlAdapter.extras.status!.collect(run, info);
+    const takenAt = Date.now();
+    const rated = withRates({ takenAt: takenAt - 1000, data: first.data }, second.data, takenAt);
+    expect(rated.items.find((item) => item.name === "Questions")?.delta).toBeGreaterThan(0);
+
+    const limited = runnerFor("lab_limited");
+    const limitedInfo = await mysqlAdapter.detect(limited);
+    expect((await mysqlAdapter.extras.variables!.collect(limited, limitedInfo)).data.length).toBeGreaterThan(300);
   }, 60_000);
 
   it("explains what an unprivileged user cannot see", async () => {

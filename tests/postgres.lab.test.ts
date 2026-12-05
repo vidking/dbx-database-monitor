@@ -51,6 +51,19 @@ describe.runIf(import.meta.env.MODE === "lab")("PostgreSQL lab", () => {
     expect(root?.blocked[0]?.blocked[0]?.session?.application).toBe("lab_second_waiter");
   }, 30_000);
 
+  it("reads settings and status", async () => {
+    const run = runnerFor("lab_monitor");
+    const info = await postgresAdapter.detect(run);
+    const variables = await postgresAdapter.extras.variables!.collect(run, info);
+    expect(variables.truncated).toBe(false);
+    expect(variables.data.length).toBeGreaterThan(200);
+    expect(variables.data.find((item) => item.name === "max_connections")?.value).toMatch(/^\d+$/);
+    const status = await postgresAdapter.extras.status!.collect(run, info);
+    expect(status.data.uptimeS).toBeGreaterThan(0);
+    expect(status.data.items.length).toBeGreaterThan(5);
+    expect(status.data.items.some((item) => item.kind === "counter")).toBe(true);
+  }, 30_000);
+
   it("reports hidden sessions instead of false zeros for an unprivileged user", async () => {
     const run = runnerFor("lab_limited");
     const info = await postgresAdapter.detect(run);
