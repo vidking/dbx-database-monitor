@@ -3,6 +3,7 @@ import { collectStatus, collectVariables } from "../src/lib/adapters/mysql/adapt
 import { adapterFor } from "../src/lib/adapters/registry";
 import type { QueryDataRequest, QueryDataResult } from "../src/lib/host/dbx";
 import { isSensitive, statusItem, withRates } from "../src/lib/monitor/catalog";
+import { MonitorController, type MonitorState } from "../src/lib/monitor/controller";
 import { Cancelled, Limiter } from "../src/lib/monitor/limiter";
 import type { QueryRunner, ServerInfo, Session, StatusData } from "../src/lib/monitor/types";
 import { compare } from "../src/lib/server/compare";
@@ -224,5 +225,33 @@ describe("a server that stops answering", () => {
     const run: QueryRunner = async () => Promise.reject(new Error("Server has gone away"));
     const info = { versionNum: 170000, unavailable: {}, features: {}, canReadAllStats: true } as unknown as ServerInfo;
     await expect(adapterFor(engine)!.sample(run, info, { includeLocks: false })).rejects.toThrow("gone away");
+  });
+});
+
+describe("revoked access", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("discards what was read and stops asking", async () => {
+    vi.useFakeTimers();
+    let granted = true;
+    let state!: MonitorState;
+    let calls = 0;
+    const run: QueryRunner = async (sql) => {
+      calls += 1;
+      if (!granted) throw new Error("PLUGIN_DATA_ACCESS_NOT_GRANTED: the user has not granted this plugin access");
+      const rows = /pg_settings/.test(sql) ? [] : [{ version_num: 170000, version: "17.0", uptime_s: 1, pid: 1 }];
+      return { rows, truncated: false };
+    };
+    const controller = new MonitorController(adapterFor("postgres")!, run, 1000, (next) => (state = next));
+    controller.start();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(state.snapshot).not.toBeNull();
+    granted = false;
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(state).toMatchObject({ snapshot: null, info: null, events: [], error: { kind: "denied" } });
+    const before = calls;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toBe(before);
+    controller.dispose();
   });
 });

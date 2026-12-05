@@ -139,7 +139,9 @@ export class MonitorController {
       // Denial and missing privileges say nothing about the server being reachable.
       const outage = kind === "closed" || kind === "timeout" || kind === "other";
       const events = outage ? this.record(this.tracker.lost(Date.now())) : this.state.events;
-      this.publish({ sampling: false, error: { kind, message: errorMessage(error) }, events });
+      // Access that was refused or revoked takes the data read with it.
+      const forget: Partial<MonitorState> = kind === "denied" ? { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [] } : {};
+      this.publish({ sampling: false, error: { kind, message: errorMessage(error) }, events, ...forget });
       if (kind === "denied" || kind === "unsupported") this.poller.pause("halted");
       throw error;
     }
