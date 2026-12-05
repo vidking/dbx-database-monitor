@@ -13,12 +13,15 @@ and what the Host API does not allow. Checked against DBX 0.6.77.
 | Transaction Monitor | Which transactions are open or idle? | Built: Transactions |
 | Lock Monitor | Who blocks whom? | Built: Locks and blocking tree, Wait events |
 | Database Event Timeline | What changed while I was watching? | Built: Event timeline (sampled) |
-| Scheduled Database Events | Which jobs run inside the database? | Not built |
+| Scheduled Database Events | Which jobs run inside the database? | Built for MySQL and MariaDB (read only) |
 
 PostgreSQL has no native scheduler. Jobs exist only through extensions such as
 `pg_cron`; this plugin never installs extensions, and listing `pg_cron` jobs
-where it is already present would be a separate feature. MySQL and MariaDB have
-`EVENT` objects, which belong to the MySQL phase.
+where it is already present would be a separate feature. For MySQL and MariaDB
+the Event Scheduler view lists `EVENT` objects the user may see.
+
+The global monitor merges the timelines of all monitored servers and, by default,
+hides logins of the monitoring account, which DBX's connection pool creates.
 
 ## The timeline
 

@@ -1,15 +1,24 @@
 # Changelog
 
+## 0.2.0 — unreleased
+
+- Global **Server Monitor**: several connections at once, opened from the
+  toolbar, command palette or context menu.
+- MySQL, MariaDB and Percona Server: sessions, transactions, locks, metadata
+  locks, InnoDB, query analytics, scheduled events and replication.
+- Consolidated process list with filters, columns, pinning, details and CSV/JSON
+  export.
+- Variables and status compared across servers, also for PostgreSQL.
+- Merged event timeline.
+- Connection explorer with favorites and own groups.
+- Per-server isolation: slow, closed and denied servers are reported without
+  stopping the rest; data is discarded when access is revoked.
+- New permission `host.storage`, for preferences only.
+
 ## 0.1.0 — unreleased
 
 - PostgreSQL 12+ monitoring: overview, sessions, active queries, transactions,
   processes, locks, blocking tree, wait events and activity charts.
 - Connection context menu, workbench tab and bottom dock.
 - English and Spanish interface.
-- Event timeline derived from successive samples, marked observed or inferred,
-  kept in memory only.
-- Matches DBX's interface font (bundled Geist, OFL-1.1) and controls.
-- Fixes from certification in DBX Desktop: server description kept while a
-  connection is closed, status before the first sample, clearer denial and
-  closed-connection messages, compact bottom panel, flat charts, and lock rows
-  left unpainted on WebKitGTK.
+- Event timeline derived from successive samples, marked observed or inferred.

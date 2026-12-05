@@ -1,0 +1,64 @@
+# Navicat Server Monitor parity
+
+The reference is the **Server Monitor tool inside Navicat Premium**, not the
+separate Navicat Monitor product. Parity is functional: no Navicat code,
+artwork or design is copied. Not affiliated with PremiumSoft.
+
+## How reliable the reference is
+
+Navicat was **not run**, and its current manual could not be fetched
+(help.navicat.com refused automated requests). The feature list comes from
+search excerpts of older or secondary material:
+
+- [Navicat Premium release notes](https://www.navicat.com/en/products/navicat-premium-release-note)
+- [How to stop a running process](https://help.navicat.com/hc/en-us/articles/217885698-How-to-stop-a-running-process)
+- [Database maintenance tasks manual](https://manualzz.com/doc/48947084/navicat-database-maintenance-tasks-user-manual) (mirror)
+- [Older user guide](https://fliphtml5.com/fdta/rfih/basic/201-232) (Navicat 12.x, mirror)
+
+They support: a process list over the check-listed servers, an End Process
+button, Variables and Status tabs, and View → Auto Refresh with a configurable
+interval. Editing variables and anything specific to the current release is
+**unverified**. Check this table against your own Navicat before relying on it.
+
+## Status values
+
+**Done**: verified inside DBX ([TESTING](TESTING.md)). **Blocked**: DBX offers no
+API for it; it is absent, not simulated. **Not built**: possible, not done.
+
+## Reference features
+
+| Navicat feature | Here | Engines | Status | Limits |
+| --- | --- | --- | --- | --- |
+| One monitor for several servers | Global Server Monitor workbench | All supported | Done | Connections must already be open in DBX |
+| Choose servers from a checklist | Connection explorer with multi-selection, search, filters | All connections listed | Done | DBX's own folders are not exposed to plugins; groups are the monitor's own |
+| Consolidated process list | Process list with a server column | PostgreSQL, MySQL family | Done | Sampled, not streamed |
+| End process | None | — | **Blocked** | The plugin API is read-only by design |
+| Variables tab | Variables compared side by side, per family | PostgreSQL, MySQL family | Done | Reading only |
+| Edit a variable | None | — | **Blocked** | Same reason |
+| Status tab | Status with deltas and per-second rates | PostgreSQL, MySQL family | Done | PostgreSQL has no `SHOW STATUS`; totals of `pg_stat_database` are shown |
+| Auto refresh on/off | Toolbar switch | All supported | Done | |
+| Set auto-refresh time | 1, 3, 5, 10, 15, 30, 60 s or custom | All supported | Done | A slow server stretches its own cycle |
+| Oracle, MongoDB | None | — | Not built (Oracle), **Blocked** (MongoDB) | See [COMPATIBILITY](COMPATIBILITY.md) |
+
+## Beyond the reference
+
+| Feature | Status |
+| --- | --- |
+| Pin processes; mark the ones no longer observed | Done |
+| Sort, search, filters, column choice and width | Done |
+| CSV and JSON export through DBX's save dialog | Done |
+| Copy cell | Done |
+| Copy row | Built, not verified in DBX |
+| Process details with formatted SQL, literals masked | Done |
+| Blocking tree, lock list, metadata locks | Done |
+| Event timeline merged across servers, built from samples | Done |
+| InnoDB, query analytics, scheduled events, replication | Done on MySQL 8.4 inside DBX |
+| Database Health summary | Not built |
+| CPU time per process | Not built: PostgreSQL does not expose it; not collected for MySQL |
+
+## Administrative actions
+
+Cancel query, kill session and set variable are deliberately absent. DBX accepts
+only read-only statements from plugins, and the monitor does not look for a way
+around that. What an acceptable API would need is drafted in
+[proposals](proposals/DBX_API.md).

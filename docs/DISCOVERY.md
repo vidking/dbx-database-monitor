@@ -41,6 +41,7 @@ passing the connection as context.
 | `host.data:read` | Read monitoring views. |
 | `host.connections:read` | Connection picker when no context is given, and filling missing fields. |
 | `host.workbench` | Open in dock, set the tab title. |
+| `host.storage` | Monitor preferences (added in 0.2.0). |
 
 The official Svelte template declares `host.ai`; it was removed.
 
@@ -79,8 +80,8 @@ None of these steps has been performed. They require explicit authorization.
   it consumes `host.observe:*` events, which describe activity *inside DBX*, not
   on the database server. Its source was not audited.
 - **`examples/activity-monitor`**: same observation bus, same limitation.
-- **Navicat**: used only as a functional reference, from general knowledge of its
-  Server, Event and Process Monitor tools. No code or assets were copied.
+- **Navicat**: used only as a functional reference. No code or assets were
+  copied. Sources and their limits: [NAVICAT_PARITY.md](NAVICAT_PARITY.md).
 
 ## Found when running in DBX Desktop 0.6.77
 
@@ -91,3 +92,14 @@ None of these steps has been performed. They require explicit authorization.
 - DBX passes its font names to the plugin frame, not the font files.
 - DBX caches a plugin's UI until it is restarted or the plugin is reinstalled.
 
+
+## Global monitor (0.2.0)
+
+- A `menus` contribution supports `appToolbar` (needs `default_visible`),
+  `commandPalette` and `appSidebar`. The menu `group` must be `navigation`,
+  `primary`, `secondary` or `destructive`, which the published schema does not
+  say.
+- DBX 0.6.77 desktop draws toolbar and palette entries; no code reads
+  `appSidebar` placements.
+- `saveFile` and `copy` need no extra permission; `storage` needs
+  `host.storage`.

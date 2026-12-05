@@ -10,7 +10,7 @@ Issues and pull requests are welcome.
 
 Ground rules:
 
-- Read-only. No DDL, DML, `SET`, or session termination.
+- Read-only: `SELECT` and `SHOW`. No DDL, DML, `SET`, or session termination.
 - New permissions or dependencies need a stated reason.
 - Use only documented DBX Host API.
 - Never turn an unavailable value into zero.

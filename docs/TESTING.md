@@ -7,6 +7,8 @@
 | `npm run check` | Strict TypeScript and Svelte diagnostics |
 | `npm test` | Unit tests |
 | `npm run test:lab` | Adapter SQL against a real PostgreSQL (needs the lab) |
+| `npm run test:lab:mysql` | Adapter SQL against MySQL, MariaDB or Percona |
+| `lab/mysql/matrix.sh <images…>` | The above, and replication, for each image |
 | `lab/gate/run.sh <dbx checkout>` | Every statement against DBX's SQL classifier |
 
 ```bash
@@ -25,13 +27,87 @@ Required before any feature is called done. Use the lab only, never production.
 
 Setup: `npm ci && npm run package`; in DBX enable **Plugin Center → Allow
 unsigned development packages**, install `dist/*.dbxp`, and create a PostgreSQL
-connection to `127.0.0.1:55432`, database `lab`, user `lab_monitor` or
-`lab_limited`, password `lab_only_password`. On Linux, install `zenity` first.
+connection to `127.0.0.1:55432` (PostgreSQL) or `53306` (`lab/mysql/up.sh`),
+database `lab`, user `lab_monitor` or `lab_limited`, password
+`lab_only_password`. On Linux, install `zenity` first.
 
 Turning the unsigned-package switch off afterwards only blocks further manual
 installs: the installed plugin kept working after a restart.
 
-## Certification run, 2026-12-04
+## 0.2.0 certification (2026-12-04)
+
+| | |
+| --- | --- |
+| Package | `io.github.vidking.database-monitor-0.2.0-universal.dbxp` |
+| SHA-256 | `abd01b0eb05c734754dccb8a6744aaf5d173ac847ca59af400826940ca64fad2` |
+| Code | commit `246dcdc` (later commits change only tests and documentation) |
+| Host | DBX 0.6.77 on Arch Linux, WebKitGTK, private X server, synthetic input |
+| Servers | PostgreSQL 17.12, MySQL 8.4.13, MariaDB 11.4.14, Percona Server 8.0.46 (labs) |
+
+DBX ran with its own profile; no existing connection or credential was involved.
+
+### Verified inside DBX on this package
+
+| Check | Observed |
+| --- | --- |
+| Install over a previous build | Existing grants kept; a revoked one is asked again |
+| Four engines at once | One process list with PostgreSQL, MySQL, MariaDB and Percona |
+| Consent | One dialog at a time; authorised servers keep running meanwhile |
+| Revocation while monitoring | That server's rows discarded, error shown, others continue |
+| Frozen server (`docker pause`) | "No answer" after 10 s, rows dimmed, others continue |
+| Stop, deselect, auto-refresh off | Sampling stops; selection kept |
+| Custom interval mode | Selectable (the value was left at 5 s) |
+| Columns, resize, own group | Work |
+| JSON export | Saved through DBX's dialog, SQL literals masked |
+| Pinned session that ends | Kept and marked "no longer observed" |
+| Variables and status comparison | Differences highlighted; rates per second |
+| Server detail | PostgreSQL overview; MySQL overview, locks (record and metadata), InnoDB, analytics, scheduler, replication |
+| Unprivileged PostgreSQL user | Warning and `—`, no invented values |
+| Tab and bottom panel at once | Independent selections and sampling |
+| Context menu, command palette | Open the monitor; the menu preselects without querying |
+| Dark and light themes | Readable |
+| Unsigned switch off, restart | Plugin keeps working |
+
+### Verified inside DBX on earlier 0.2.0 builds, not repeated
+
+Global opening from the toolbar with nothing selected and no queries; denial
+isolated to one server; closed connection reported and recovered after reopening
+it; pause; process details; copy cell; CSV export; search; server cards; merged
+timeline; preferences surviving reinstall and restart.
+
+### Verified outside DBX
+
+| Check | Result |
+| --- | --- |
+| Adapter SQL, PostgreSQL 12, 14, 17, 18 | Pass |
+| Adapter SQL and replication, MySQL 5.7, 8.0, 8.4, 9.7; MariaDB 10.6, 10.11, 11.4, 13.1; Percona Server 8.0, 8.4; XtraDB Cluster 8.0 (one node) | Pass |
+| Read-only gate, DBX 0.6.77 classifier | Every statement accepted |
+| 100 servers with a fake host (unit test) | At most 4 queries in flight, no overlap per server, nothing after closing |
+
+On XtraDB Cluster, DDL runs in total order and aborts the transaction in its way,
+so a metadata lock wait does not appear there.
+
+### Not verified
+
+- Windows, macOS, Flatpak, native Wayland, GPU rendering, other DBX versions.
+- **Copy row** (the paste check was inconclusive) and the English interface on
+  this version.
+- More than five connections inside DBX; CPU and memory cost of 0.2.0.
+- Servers over SSH tunnels or TLS; multi-node Galera; replication views inside
+  DBX against a real replica.
+- An unprivileged MySQL or MariaDB user inside DBX (covered by lab tests).
+- Whether the server cancels a statement after the host timeout.
+
+### Evidence
+
+Lab screenshots: [process list](evidence/server-monitor-processes.png) ·
+[variables](evidence/server-monitor-variables.png) ·
+[status](evidence/server-monitor-status.png) ·
+[ended pinned session](evidence/server-monitor-pinned-process.png) ·
+[revoked access](evidence/server-monitor-revoked.png) ·
+[MySQL locks](evidence/server-monitor-mysql-locks.png)
+
+## Earlier run: 0.1.0, PostgreSQL, single connection (2026-12-04)
 
 DBX 0.6.77 (`dbx-bin`, WebKitGTK) on Arch Linux, PostgreSQL 17 lab. DBX ran with
 its own profile (`DBX_DATA_DIR`, `DBX_SECRET_KEY_FILE`) on a private X server,
@@ -112,10 +188,3 @@ lock list): [consent](evidence/consent-dialog.png) ·
 [closed connection](evidence/connection-closed.png) ·
 [limited user](evidence/limited-user-light.png) ·
 [bottom panel, Spanish](evidence/dock-timeline-es.png)
-
-### Still unverified
-
-- Windows, macOS, Flatpak and other DBX versions.
-- Native Wayland and GPU rendering.
-- Whether the server cancels a statement after the host timeout.
-- PostgreSQL 12–16 inside DBX (covered only by `psql` and the SQL gate).
