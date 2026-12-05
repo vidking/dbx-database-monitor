@@ -100,12 +100,29 @@ than the 4 query slots DBX gives a workbench.
   servers changed nothing for 430 s. After reconnecting one in DBX, monitoring
   resumed 4 s after returning to the monitor tab.
 
+### Many connections to one server
+
+50 connections pointing at a single server, 15 minutes, nothing else open.
+
+| | 50 connections, one server | 50 independent servers |
+| --- | --- | --- |
+| CPU mean (p95) | 44.6 % (54.4) | 29.3 % (36.5) |
+| PSS mean | 1105 MB | 889 MB |
+| Rows listed | 3072 (the same sessions 50 times) | about 450 |
+| Response text received | about 394 kB/s | about 9 kB/s |
+| Statements/s the server receives | 31.2 | about 0.64 each |
+| Cycle p50 / worst p95 / worst p99 | 21 / 56 / 104 ms | 15 / 38 / 67 ms |
+
+No failure or timeout in 9800 cycles. DBX held 104 sessions on that server.
+
+The monitor does not know that two connections reach the same server and reads
+it once per connection. Select one connection per server.
+
 ### Other runs
 
 - A first 30-minute run with 50 servers was **discarded**: DBX exited after about
   17 minutes. No core dump and no out-of-memory record were found; the timing
   suggests it was closed from outside, which could not be confirmed.
 
-Pending: a 60-minute session, several connections to one server,
-SQL editor responsiveness, comparison with 0.3.0,
+Pending: a 60-minute session, SQL editor responsiveness, comparison with 0.3.0,
 MySQL-family servers and repeated runs.

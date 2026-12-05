@@ -43,7 +43,8 @@ related question about plugin access to existing connections.
 `getConnections` returns no sidebar group, so the monitor keeps its own.
 Proposal: optional `groupId` / `groupName` on every connection a plugin may list.
 Upstream: [#15002](https://github.com/t8y2/dbx/issues/15002) and PR
-[#15003](https://github.com/t8y2/dbx/pull/15003) (both open) add this **only to
+[#15003](https://github.com/t8y2/dbx/pull/15003) (both open, last activity in
+2026-11; checked 2026-12-05) add this **only to
 the provider-scoped branch**. Better to comment there than to open a new issue.
 
 ## 4. Effective permission state
