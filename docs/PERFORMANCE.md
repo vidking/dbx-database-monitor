@@ -170,6 +170,23 @@ no suspend or lid event.
   1221 MB, in a sawtooth between about 1065 and 1545 MB. First sample 1221 MB,
   last 1103 MB. No sustained growth. An SQL editor tab was also open.
 
+### Repeated runs with the current candidate
+
+Package `eeb69c1a4196ad94e1e82499c0477d22218936c0880fc6bd76783ff88be152f7`,
+rebuilt byte for byte from commit `3ab466f`. Independent PostgreSQL servers,
+Balanced, process list on screen, 300 s each, one run per row.
+
+| servers | CPU mean | CPU p95 | PSS mean | transactions/s per server |
+| --- | --- | --- | --- | --- |
+| 5 | 5.3 % | 6.6 % | 1105 MB | 0.666 |
+| 10 | 6.9 % | 8.0 % | 1074 MB | 0.660 |
+| 20 | 10.6 % | 13.1 % | 1048 MB | 0.666 |
+
+The two 10-server measurements of this package are 7.2 % and 6.9 %. 50 servers is
+the 60-minute session above. 100 servers was only measured with the first
+candidate. PSS here includes an open SQL editor tab and 50 open connections, so
+it is higher than in the earlier tables at the same server count.
+
 ### Other runs
 
 - A first 30-minute run with 50 servers was **discarded**: DBX exited after about
