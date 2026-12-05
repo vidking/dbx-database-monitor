@@ -271,3 +271,43 @@ describe("a server that does not answer", () => {
     controller.dispose();
   });
 });
+
+describe("many servers", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("keeps DBX's concurrency cap, never overlaps a server and leaves nothing running", async () => {
+    vi.useFakeTimers();
+    let inFlight = 0;
+    let peak = 0;
+    let sent = 0;
+    const perServer = new Map<string, number>();
+    let overlapped = false;
+    const manager = new ServerMonitorManager({
+      queryData: async ({ connectionId }) => {
+        sent += 1;
+        peak = Math.max(peak, ++inFlight);
+        const own = (perServer.get(connectionId) ?? 0) + 1;
+        perServer.set(connectionId, own);
+        overlapped ||= own > 1;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight -= 1;
+        perServer.set(connectionId, own - 1);
+        return { columns: [], rows: [], truncated: false, dbType: "mysql", elapsedMs: 0 };
+      },
+      adapterFor,
+      onChange: () => {},
+      intervalMs: 1000,
+    });
+    const connections = Array.from({ length: 100 }, (_, index) => ({ id: `c${index}`, name: `c${index}`, dbType: index % 2 ? "mysql" : "postgres" }));
+    void manager.start(connections, new Set(connections.map((item) => item.id)));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(perServer.size).toBe(100);
+    expect(peak).toBe(4);
+    expect(overlapped).toBe(false);
+    manager.dispose();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const after = sent;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toBe(after);
+  });
+});
