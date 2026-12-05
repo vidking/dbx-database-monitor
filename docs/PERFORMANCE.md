@@ -47,6 +47,8 @@ share of one core. Statement rates come from each server's transaction counter
 | 20 | 5 min | 18.5 % (22.0) | 806 MB | 0.66 |
 | none (50 connections open) | 3 min | 1.3 % (1.8) | 795 MB | 0.04 |
 | 50 | 30 min | 29.3 % (36.5) | 889 MB | about 0.64 (see below) |
+| none (100 connections open) | 3 min | 1.4 % (1.8) | 1058 MB | 0.05 |
+| 100 | 15 min | 45.7 % (53.3) | 1071 MB | 0.66 (min 0.65) |
 
 Sampling cycle as reported by the plugin, no failures or timeouts:
 
@@ -55,6 +57,7 @@ Sampling cycle as reported by the plugin, no failures or timeouts:
 | 10 | 17 ms | 47 ms | 174 ms |
 | 20 | 15 ms | 45 ms | 146 ms |
 | 50 | 15 ms | 38 ms | 67 ms |
+| 100 | 15 ms | 43 ms | 92 ms |
 
 Percentiles cover each server's last 200 cycles.
 
@@ -75,10 +78,13 @@ The 30-minute run with 50 servers, in 5-minute windows:
   wall-clock time and is not used: the figure given comes from the plugin's
   statement count over awake time, plus the measurement noise.
 
+- With 100 servers: 20 558 cycles, 904 sessions listed, no failures and no
+  timeouts. CPU was 45.8, 45.6 and 45.8 % and mean PSS 1063, 1070 and 1079 MB in
+  the three 5-minute windows.
 - A first 30-minute run with 50 servers was **discarded**: DBX exited after about
   17 minutes. No core dump and no out-of-memory record were found; the timing
   suggests it was closed from outside, which could not be confirmed.
 
-Pending: a 60-minute session, 100 servers, several connections to one server,
+Pending: a 60-minute session, several connections to one server,
 a frozen server, recovery, SQL editor responsiveness, comparison with 0.3.0,
 MySQL-family servers and repeated runs.
