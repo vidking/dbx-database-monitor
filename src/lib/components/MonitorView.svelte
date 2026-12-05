@@ -21,7 +21,7 @@
   // this component per server, so adapter and controller are fixed.
   let { t, plugin, adapter, monitor, controller, compact = false, revealSql = $bindable(false), longQueryS = $bindable(60) }: {
     t: Translate;
-    plugin?: DbxPlugin;
+    plugin?: DbxPlugin | undefined;
     adapter: MonitorAdapter;
     monitor: MonitorState;
     controller: MonitorController;

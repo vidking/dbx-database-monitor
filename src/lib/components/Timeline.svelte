@@ -17,7 +17,7 @@
     /** Adds the server column to a merged timeline. */
     multiServer?: boolean;
     /** Needed to export through DBX's save dialog. */
-    plugin?: DbxPlugin;
+    plugin?: DbxPlugin | undefined;
     revealSql?: boolean;
     longQueryS?: number;
     onclear: () => void;
