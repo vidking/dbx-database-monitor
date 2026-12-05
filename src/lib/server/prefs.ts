@@ -27,6 +27,12 @@ export const DEFAULTS: Preferences = {
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 const record = (value: unknown) => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
+/**
+ * Keys older versions stored and nothing reads any more, among them the list of
+ * authorised connections. They are removed on load, not left on disk.
+ */
+export const hasRetiredKeys = (stored: unknown) => ["authorized", "intervalS"].some((key) => key in record(stored));
+
 /** Stored data may come from another version, so every field is checked. */
 export function parsePreferences(stored: unknown): Preferences {
   const value = record(stored);

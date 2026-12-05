@@ -9,7 +9,7 @@
   import { EVENT_LIMIT } from "../../monitor/events";
   import { clampSeconds, COLLECTORS, isStale, LIMITS, MAX_INTERVAL_S, PROFILE_IDS, resolveIntervals, type CollectorId, type ProfileId } from "../../monitor/schedule";
   import { ServerMonitorManager, type ServerEntry } from "../../server/manager";
-  import { DEFAULTS, parsePreferences, type Preferences } from "../../server/prefs";
+  import { DEFAULTS, hasRetiredKeys, parsePreferences, type Preferences } from "../../server/prefs";
   import type { Pin } from "../../server/processes";
   import MonitorView from "../MonitorView.svelte";
   import Timeline from "../Timeline.svelte";
@@ -187,6 +187,7 @@
       ?.get(PREFS_KEY)
       .then((stored) => {
         prefs = parsePreferences(stored);
+        if (hasRetiredKeys(stored)) savePrefs({});
         instance.setSchedule(resolveIntervals(prefs.profile, prefs.custom));
       })
       .catch((error) => (hostError = errorMessage(error)));

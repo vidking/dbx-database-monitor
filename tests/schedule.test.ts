@@ -7,7 +7,7 @@ import { Poller } from "../src/lib/monitor/poller";
 import { clampSeconds, cooldownMs, isDue, isStale, PROFILES, resolveIntervals } from "../src/lib/monitor/schedule";
 import type { QueryRunner } from "../src/lib/monitor/types";
 import { sampleNotifyMs } from "../src/lib/server/manager";
-import { parsePreferences } from "../src/lib/server/prefs";
+import { hasRetiredKeys, parsePreferences } from "../src/lib/server/prefs";
 import { every } from "./fixtures";
 
 afterEach(() => {
@@ -181,6 +181,16 @@ describe("after a timeout", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(state?.snapshot?.locks).toBeNull();
     controller.dispose();
+  });
+});
+
+describe("retired preferences", () => {
+  it("are noticed so they can be removed, and never survive parsing", () => {
+    const stored = { authorized: ["a"], intervalS: 5, favorites: ["a"] };
+    expect(hasRetiredKeys(stored)).toBe(true);
+    expect(Object.keys(parsePreferences(stored))).not.toContain("authorized");
+    expect(hasRetiredKeys(parsePreferences(stored))).toBe(false);
+    expect(hasRetiredKeys(null)).toBe(false);
   });
 });
 

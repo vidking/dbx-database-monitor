@@ -12,6 +12,9 @@
 - Fix: replication and server threads (PostgreSQL walsender, idle MySQL-family
   appliers) no longer count as running or long-running queries.
 - Samples are gathered before redrawing when several servers are monitored.
+- Preferences kept by older versions, including the old list of authorised
+  connections, are removed from storage.
+- Truncated process list cells show their full text on hover.
 
 ## 0.3.0 — unreleased
 

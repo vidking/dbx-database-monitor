@@ -183,7 +183,7 @@
         <tr class={tone(item.row)} class:pinned={item.pinned} class:gone={item.gone || !item.row.fresh} class:selected={selection?.key === item.row.key}>
           <td><button type="button" class="pin" aria-pressed={item.pinned} title={t(item.pinned ? "unpin" : "pin")} onclick={() => togglePin(item)}>{item.pinned ? "★" : "☆"}</button></td>
           {#each shown as [id], index (id)}
-            <td class:mono={id === "query"} onclick={() => (selection = { key: item.row.key, column: id })}>
+            <td class:mono={id === "query"} title={text(item.row, id)} onclick={() => (selection = { key: item.row.key, column: id })}>
               <!-- Faded text alone does not say that a pinned row is no longer live. -->
               {#if index === 0 && item.pinned && (item.gone || !item.row.fresh)}<span class="badge">{t(item.gone ? "gone" : "stale")}</span> {/if}{text(item.row, id)}
             </td>
