@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:lab": "vitest run tests/postgres.lab.test.ts --mode lab",
     "test:lab:mysql": "vitest run tests/mysql.lab.test.ts --mode lab --disableConsoleIntercept",
+    "test:lab:clickhouse": "vitest run tests/clickhouse.lab.test.ts --mode lab --disableConsoleIntercept",
     "package": "npm run build && dbx-plugin package ."
   },
   "devDependencies": {

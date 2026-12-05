@@ -1,5 +1,6 @@
 import type { QueryDataRequest, QueryDataResult } from "../host/dbx";
 import type { MonitorAdapter, QueryRunner } from "../monitor/types";
+import { clickhouseAdapter } from "./clickhouse/adapter";
 import { mysqlAdapter } from "./mysql/adapter";
 import { postgresAdapter } from "./postgres/adapter";
 
@@ -10,7 +11,12 @@ export const QUERY_TIMEOUT_MS = 10_000;
  * the adapter identifies them from the server. Other MySQL-protocol products
  * have their own dbType in DBX and are not listed here.
  */
-const ADAPTERS: Record<string, MonitorAdapter> = { postgres: postgresAdapter, mysql: mysqlAdapter, mariadb: mysqlAdapter };
+const ADAPTERS: Record<string, MonitorAdapter> = {
+  postgres: postgresAdapter,
+  mysql: mysqlAdapter,
+  mariadb: mysqlAdapter,
+  clickhouse: clickhouseAdapter,
+};
 
 export function adapterFor(dbType: string): MonitorAdapter | null {
   return Object.hasOwn(ADAPTERS, dbType) ? ADAPTERS[dbType]! : null;

@@ -79,6 +79,26 @@ jobs:
       - run: lab/mysql/replication.sh && sleep 3
       - run: LAB_REPLICA=1 npx vitest run tests/mysql.lab.test.ts --mode lab -t replica
 
+  clickhouse:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - clickhouse/clickhouse-server:24.8
+          - clickhouse/clickhouse-server:25.8
+    env:
+      CLICKHOUSE_IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: lab/clickhouse/up.sh
+      - run: npm run test:lab:clickhouse
+
   dbx-read-only-gate:
     runs-on: ubuntu-latest
     steps:

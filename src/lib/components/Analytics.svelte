@@ -3,7 +3,7 @@
   import { formatDuration, formatNumber, UNAVAILABLE } from "../monitor/format";
   import type { Digest } from "../monitor/types";
 
-  let { t, digests }: { t: Translate; digests: Digest[] } = $props();
+  let { t, digests, note = "analyticsNote" }: { t: Translate; digests: Digest[]; note?: MessageKey } = $props();
 
   type Key = Exclude<keyof Digest, "schema" | "text" | "lastSeen">;
   const columns: [Key, MessageKey, "time" | "count"][] = [
@@ -31,7 +31,7 @@
 
 <div class="toolbar">
   <input type="search" placeholder={t("search")} aria-label={t("search")} bind:value={search} />
-  <span class="muted note">{t("analyticsNote")}</span>
+  <span class="muted note">{t(note)}</span>
 </div>
 {#if rows.length === 0}
   <div class="empty">{t("noRows")}</div>

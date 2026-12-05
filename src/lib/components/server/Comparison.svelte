@@ -122,7 +122,7 @@
   <button type="button" disabled={rows.length === 0} onclick={() => exportAs("json")}>{t("exportJson")}</button>
   {#if notice}<span class="muted" role="status">{notice}</span>{/if}
 </div>
-<div class="muted note">{t(kind === "variables" ? "variablesNote" : "cumulativeNote")}</div>
+<div class="muted note">{t(kind === "variables" ? (members[0]?.adapter.notes?.variables ?? "variablesNote") : "cumulativeNote")}</div>
 {#each failures as failure}<p class="notice error">{t("serverError", failure)}</p>{/each}
 
 {#if columns.length === 0}

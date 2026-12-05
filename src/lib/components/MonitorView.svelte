@@ -119,12 +119,12 @@
       {:else if !extra}
         <div class="empty">{t("sampling")}</div>
       {:else if !extra.section.ok}
-        <Unavailable {t} module={extraId} reason={extra.section.reason} error={extra.section.error} />
+        <Unavailable {t} module={extraId} reason={extra.section.reason} error={extra.section.error} hints={adapter.grantHints ?? {}} />
       {:else}
         {#if extra.section.truncated}<p class="notice">{t("truncated")}</p>{/if}
         <div class="muted stamp">{t("updatedAt", { time: new Date(extra.takenAt).toLocaleTimeString() })}</div>
         {#if extraId === "analytics"}
-          <Analytics {t} digests={extra.section.data as ExtraData["analytics"]} />
+          <Analytics {t} digests={extra.section.data as ExtraData["analytics"]} note={adapter.notes?.analytics ?? "analyticsNote"} />
         {:else if extraId === "scheduler"}
           <Scheduler {t} data={extra.section.data as ExtraData["scheduler"]} bind:revealSql definition={(schema, name) => controller.eventDefinition(schema, name)} />
         {:else}

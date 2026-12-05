@@ -98,6 +98,8 @@ export interface Session {
   blockedBy: SessionId[];
   /** CPU time of the running statement or session, only where the server reports it. */
   cpuS?: number | null;
+  /** The row is a running statement, not a connection that outlives it. */
+  statementOnly?: boolean;
   /** True for statements issued by Database Monitor itself. */
   isMonitor: boolean;
   /** Protocol command, for engines that report one. */
@@ -252,6 +254,10 @@ export interface MonitorAdapter {
    * itself, for products that share a DBX connection type.
    */
   refine?(run: QueryRunner): Promise<MonitorAdapter>;
+  /** Replaces the generic explanation shown above a module. */
+  readonly notes?: Partial<Record<"analytics" | "variables", MessageKey>>;
+  /** Which privilege to ask for when a module is refused. */
+  readonly grantHints?: Partial<Record<ModuleId, MessageKey>>;
   readonly metrics: MetricSpec[];
   readonly extras: { [K in ExtraId]?: ExtraCollector<K> };
   detect(run: QueryRunner): Promise<ServerInfo>;

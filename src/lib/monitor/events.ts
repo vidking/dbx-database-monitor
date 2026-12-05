@@ -191,7 +191,7 @@ export class EventTracker {
         events.push(this.event(type, evidence, at, since, session, extra));
 
       const monitor = (before?.monitor ?? false) || session.isMonitor;
-      if (!before && !baseline && !monitor) emit("session_started", "observed");
+      if (!before && !baseline && !monitor && !session.statementOnly) emit("session_started", "observed");
 
       let query: Tracked["query"] = null;
       if (session.state === "active" && !session.restricted && !session.isMonitor) {
@@ -248,7 +248,7 @@ export class EventTracker {
     const { session } = entry;
     if (entry.query) events.push(this.event("query_gone", "inferred", at, since, session, { ageS: entry.query.ageS }));
     if (entry.blockers) events.push(this.event("blocking_resolved", "inferred", at, since, session));
-    if (!entry.monitor) events.push(this.event("session_gone", "inferred", at, since, session, { query: null }));
+    if (!entry.monitor && !session.statementOnly) events.push(this.event("session_gone", "inferred", at, since, session, { query: null }));
     this.tracked.delete(session.pid);
   }
 

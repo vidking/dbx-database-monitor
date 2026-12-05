@@ -12,14 +12,14 @@ fn allowed(sql: &str, db: DatabaseType) -> bool {
         && matches!(classify_sql_risk_for_database(sql, db), Ok(SqlRisk::ReadOnly))
 }
 
-/// Files named `mysql-*.sql` are checked with the MySQL dialect, which DBX also
-/// applies to MariaDB and Percona connections.
+/// The file name prefix selects the DBX connection type; MariaDB and Percona
+/// connections are "mysql" to DBX. Unprefixed files are PostgreSQL.
 fn dialect(path: &str) -> DatabaseType {
     let name = std::path::Path::new(path).file_name().and_then(|name| name.to_str()).unwrap_or_default();
-    if name.starts_with("mysql-") {
-        DatabaseType::Mysql
-    } else {
-        DatabaseType::Postgres
+    match name.split('-').next().unwrap_or_default() {
+        "mysql" => DatabaseType::Mysql,
+        "clickhouse" => DatabaseType::ClickHouse,
+        _ => DatabaseType::Postgres,
     }
 }
 
@@ -32,6 +32,8 @@ fn main() {
         (DatabaseType::Mysql, "KILL 1"),
         (DatabaseType::Mysql, "SET GLOBAL event_scheduler = ON"),
         (DatabaseType::Mysql, "SELECT 1; SELECT 2"),
+        (DatabaseType::ClickHouse, "KILL QUERY WHERE 1"),
+        (DatabaseType::ClickHouse, "SYSTEM FLUSH LOGS"),
     ] {
         if allowed(control, db) {
             println!("FAIL control was accepted: {control}");

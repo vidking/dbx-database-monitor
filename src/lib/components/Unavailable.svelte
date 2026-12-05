@@ -2,7 +2,13 @@
   import type { MessageKey, Translate } from "../i18n";
   import type { ModuleId, UnavailableReason } from "../monitor/types";
 
-  let { t, module, reason, error = "" }: { t: Translate; module: ModuleId; reason?: UnavailableReason | undefined; error?: string } = $props();
+  let { t, module, reason, error = "", hints = {} }: {
+    t: Translate;
+    module: ModuleId;
+    reason?: UnavailableReason | undefined;
+    error?: string | undefined;
+    hints?: Partial<Record<ModuleId, MessageKey>>;
+  } = $props();
 
   const names: Record<ModuleId, MessageKey> = {
     analytics: "tabAnalytics",
@@ -22,7 +28,7 @@
     instrumentOff: "reasonInstrument",
     featureUnavailable: "reasonFeature",
   };
-  const grants: Partial<Record<ModuleId, MessageKey>> = {
+  const defaults: Partial<Record<ModuleId, MessageKey>> = {
     transactions: "needsGrantProcess",
     lockWaits: "needsGrantProcess",
     lockList: "needsGrantProcess",
@@ -30,6 +36,7 @@
     metadataLocks: "needsGrantPerfSchema",
     replication: "needsGrantReplication",
   };
+  let grants = $derived({ ...defaults, ...hints });
 </script>
 
 <p class="notice">

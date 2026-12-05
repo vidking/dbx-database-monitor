@@ -1,6 +1,7 @@
 // Writes every adapter statement, for every version branch, into a directory.
 // File names starting with "mysql-" are checked with the MySQL dialect.
 import { writeFileSync } from "node:fs";
+import * as clickhouse from "../../src/lib/adapters/clickhouse/queries.ts";
 import * as mysql from "../../src/lib/adapters/mysql/queries.ts";
 import * as postgres from "../../src/lib/adapters/postgres/queries.ts";
 
@@ -32,4 +33,7 @@ files.probe = "SELECT 1";
 files["mysql-probe-admission"] = "SELECT 1";
 for (const statement of ["replica", "slave", "allSlaves"] as const) files[`mysql-replica-${statement}`] = mysql.replicaStatusQuery(statement);
 files["mysql-eventDefinition"] = mysql.eventDefinitionQuery("it's`;DROP", "x'\\");
+for (const [name, query] of Object.entries(clickhouse)) {
+  if (typeof query === "function") files[`clickhouse-${name}`] = query();
+}
 for (const [name, sql] of Object.entries(files)) writeFileSync(`${out}/${name}.sql`, sql);
