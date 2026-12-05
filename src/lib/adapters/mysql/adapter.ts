@@ -19,6 +19,7 @@ import type {
 } from "../../monitor/types";
 import { toBool, toNumber, toText } from "../../monitor/value";
 import { MONITOR_TAG } from "../postgres/queries";
+import { tidbAdapter } from "../tidb/adapter";
 import * as parse from "./parse";
 import * as q from "./queries";
 
@@ -306,6 +307,12 @@ export const mysqlAdapter: MonitorAdapter = {
   engine: "mysql",
   dialect: "mysql",
   metrics: [...GLOBAL_METRICS, ...INNODB_METRICS],
+  /** TiDB connections are "mysql" to DBX. */
+  async refine(run: QueryRunner): Promise<MonitorAdapter> {
+    const version = toText((await run(q.versionQuery(), 1)).rows[0]?.version);
+    return version?.includes("TiDB") ? tidbAdapter : mysqlAdapter;
+  },
+
   detect,
 
   async sample(run, info, { includeLocks }): Promise<Snapshot> {

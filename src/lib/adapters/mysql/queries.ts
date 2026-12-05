@@ -37,6 +37,9 @@ export const WSREP_NAMES = [
   "wsrep_flow_control_paused", "wsrep_local_recv_queue_avg", "wsrep_local_send_queue_avg", "wsrep_cert_deps_distance",
 ];
 
+export const versionQuery = () => `${MONITOR_TAG}
+SELECT VERSION() AS version`;
+
 export const identityQuery = () =>
   tagged(`SELECT VERSION() AS version, @@version_comment AS version_comment, CURRENT_USER() AS user_name,
        DATABASE() AS database_name, @@performance_schema AS performance_schema`);

@@ -6,6 +6,9 @@
 /** Marks our own statements in pg_stat_activity. */
 export const MONITOR_TAG = "/* dbx-database-monitor */";
 
+export const versionQuery = () => `${MONITOR_TAG}
+SELECT version() AS version`;
+
 export const settingsQuery = () => `${MONITOR_TAG}
 SELECT name, setting, unit, short_desc, boot_val, vartype, context
 FROM pg_catalog.pg_settings

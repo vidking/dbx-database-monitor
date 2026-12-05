@@ -99,6 +99,35 @@ jobs:
       - run: lab/clickhouse/up.sh
       - run: npm run test:lab:clickhouse
 
+  tidb:
+    runs-on: ubuntu-latest
+    env:
+      TIDB_IMAGE: pingcap/tidb:v7.5.1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: lab/tidb/up.sh
+      - run: lab/tidb/scenarios.sh 120
+      - run: npm run test:lab:tidb
+
+  cockroach:
+    runs-on: ubuntu-latest
+    env:
+      COCKROACH_IMAGE: cockroachdb/cockroach:v25.4.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: lab/cockroach/up.sh
+      - run: npm run test:lab:cockroach
+
   dbx-read-only-gate:
     runs-on: ubuntu-latest
     steps:

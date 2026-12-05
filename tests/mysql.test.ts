@@ -183,7 +183,8 @@ describe("MySQL adapter", () => {
     const controller = new MonitorController(mysqlAdapter, server.run, 1000, (next) => (state = next));
     controller.start();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(server.seen).toHaveLength(1);
+    // The identification statement and the version check.
+    expect(server.seen).toHaveLength(2);
     expect(state?.error?.kind).toBe("unsupported");
     controller.dispose();
     vi.useRealTimers();

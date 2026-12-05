@@ -13,23 +13,7 @@ import { mysqlAdapter } from "../src/lib/adapters/mysql/adapter";
 import { buildBlockingTree } from "../src/lib/monitor/blocking";
 import { withRates } from "../src/lib/monitor/catalog";
 import type { QueryRunner, Session } from "../src/lib/monitor/types";
-
-const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
-const decode = (text: string) =>
-  text.replace(/&(#x?[0-9a-fA-F]+|\w+);/g, (match, name: string) =>
-    name.startsWith("#") ? String.fromCodePoint(Number(name[1] === "x" ? `0${name.slice(1)}` : name.slice(1))) : (ENTITIES[name] ?? match),
-  );
-
-function parseXml(xml: string): Record<string, unknown>[] {
-  return [...xml.matchAll(/<row>([\s\S]*?)<\/row>/g)].map(([, row]) =>
-    Object.fromEntries(
-      [...row!.matchAll(/<field name="([^"]*)"(?:\s+xsi:nil="true"\s*\/>|\s*\/>|>([\s\S]*?)<\/field>)/g)].map(([whole, name, value]) => [
-        decode(name!),
-        whole.includes('xsi:nil="true"') ? null : decode(value ?? ""),
-      ]),
-    ),
-  );
-}
+import { parseXml } from "./xml";
 
 function runnerFor(user: string, service = "db"): QueryRunner {
   return async (sql, maxRows) => {

@@ -1,0 +1,12 @@
+# Disposable single-node CockroachDB for development and testing only. It runs
+# without TLS or passwords and only listens on loopback.
+#
+#   lab/cockroach/up.sh
+name: dbx-database-monitor-lab-cockroach
+
+services:
+  db:
+    image: ${COCKROACH_IMAGE:-cockroachdb/cockroach:latest}
+    command: ["start-single-node", "--insecure", "--store=type=mem,size=1GiB"]
+    ports:
+      - "127.0.0.1:${LAB_COCKROACH_PORT:-56257}:26257"

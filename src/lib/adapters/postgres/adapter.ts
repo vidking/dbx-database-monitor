@@ -1,7 +1,8 @@
 import { list, section, UnsupportedServerError } from "../../monitor/errors";
 import type { Lock, MetricSpec, MonitorAdapter, Overview, QueryRunner, ServerInfo, Session, Snapshot } from "../../monitor/types";
 import { toBool, toNumber, toText } from "../../monitor/value";
-import { capabilitiesQuery, locksQuery, MIN_SERVER_VERSION, MONITOR_TAG, overviewQuery, sessionsQuery, settingsQuery, STATUS_COUNTERS, statusQuery } from "./queries";
+import { cockroachAdapter } from "../cockroach/adapter";
+import { capabilitiesQuery, locksQuery, MIN_SERVER_VERSION, MONITOR_TAG, overviewQuery, sessionsQuery, settingsQuery, STATUS_COUNTERS, statusQuery, versionQuery } from "./queries";
 import { statusItem, variable } from "../../monitor/catalog";
 
 export const MAX_SESSION_ROWS = 1000;
@@ -155,6 +156,12 @@ export const postgresAdapter: MonitorAdapter = {
       background: false,
       collect: async (run) => ({ data: parseStatus((await run(statusQuery(), 1)).rows[0]), truncated: false }),
     },
+  },
+
+  /** CockroachDB connections are "postgres" to DBX. */
+  async refine(run: QueryRunner): Promise<MonitorAdapter> {
+    const version = toText((await run(versionQuery(), 1)).rows[0]?.version);
+    return version?.includes("CockroachDB") ? cockroachAdapter : postgresAdapter;
   },
 
   async detect(run: QueryRunner): Promise<ServerInfo> {

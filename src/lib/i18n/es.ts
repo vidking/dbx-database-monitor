@@ -187,6 +187,7 @@ export const es: Messages = {
   analyticsNoteClickhouse: "Formas de sentencia terminadas en las últimas 24 horas, leídas de system.query_log. El servidor sustituye los literales.",
   variablesNoteSession: "Valores de configuración tal como aplican a la sesión de monitoreo.",
   grantClickhouse: "Requiere SELECT sobre la tabla de sistema correspondiente.",
+  analyticsNoteTidb: "Formas de sentencia de la ventana actual del resumen en cada instancia TiDB. El servidor normaliza los textos.",
   analyticsNote: "Totales por forma de sentencia desde el arranque del servidor o el último reinicio de estadísticas. El servidor normaliza los textos.",
   calls: "Ejecuciones",
   totalTime: "Tiempo total",

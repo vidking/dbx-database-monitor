@@ -185,6 +185,7 @@ export const en = {
   analyticsNoteClickhouse: "Statement shapes finished in the last 24 hours, read from system.query_log. Literals are replaced by the server.",
   variablesNoteSession: "Settings as they apply to the monitoring session.",
   grantClickhouse: "Needs SELECT on the corresponding system table.",
+  analyticsNoteTidb: "Statement shapes of the current statement-summary window on every TiDB instance. Texts are normalised by the server.",
   analyticsNote: "Totals per statement shape since the server started or its statistics were reset. Texts are normalised by the server.",
   calls: "Count",
   totalTime: "Total time",
