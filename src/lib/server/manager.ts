@@ -105,7 +105,10 @@ export class ServerMonitorManager {
   }
 
   refresh(): void {
-    for (const entry of this.entries.values()) if (!entry.admitting) void entry.controller.refresh();
+    for (const entry of this.entries.values()) {
+      // A refusal lasts for this DBX session; asking again only repeats it.
+      if (!entry.admitting && entry.state.error?.kind !== "denied") void entry.controller.refresh();
+    }
   }
 
   setInterval(intervalMs: number): void {

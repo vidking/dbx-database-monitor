@@ -316,5 +316,6 @@ export const es: Messages = {
   noComparable: "Ningún servidor monitoreado tiene aún estos datos.",
   serverError: "{server}: {error}",
   needsStats: "Este usuario no puede leer el detalle de las sesiones ajenas (requiere pg_read_all_stats).",
+  hideOwnLogins: "Ocultar accesos de la cuenta de monitoreo",
   tabInnodb: "InnoDB",
 };

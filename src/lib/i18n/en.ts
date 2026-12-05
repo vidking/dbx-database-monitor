@@ -314,6 +314,7 @@ export const en = {
   noComparable: "No monitored server has this data yet.",
   serverError: "{server}: {error}",
   needsStats: "This user cannot read other users' session details (needs pg_read_all_stats).",
+  hideOwnLogins: "Hide logins of the monitoring account",
   tabInnodb: "InnoDB",
 };
 

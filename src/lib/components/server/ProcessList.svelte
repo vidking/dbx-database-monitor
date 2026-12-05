@@ -123,7 +123,8 @@
   async function exportAs(format: "csv" | "json") {
     const ids = shown.map(([id]) => id);
     const data = ordered.map(({ row }) => ids.map((id) => (id === "query" ? (row.session.query ? sqlOf(row) : null) : cell(row, id))));
-    const body = format === "csv" ? toCsv(ids, data) : toJson(ids, data);
+    const header = ids.map((id) => (id === "duration" ? "duration_s" : id));
+    const body = format === "csv" ? toCsv(header, data) : toJson(header, data);
     notice = await saveText(plugin, t, `database-monitor-processes.${format}`, format === "csv" ? "text/csv" : "application/json", body);
   }
 </script>

@@ -5,8 +5,7 @@
   import { DOCK_COMMAND_ID, type DbxPlugin, type HostConnection } from "../../host/dbx";
   import { watchVisibility } from "../../host/visibility";
   import type { MessageKey, Translate } from "../../i18n";
-  import { errorMessage } from "../../monitor/errors";
-  import { formatDuration } from "../../monitor/format";
+  import { errorKeys, errorMessage } from "../../monitor/errors";
   import { ServerMonitorManager, type ServerEntry } from "../../server/manager";
   import { clampInterval, DEFAULTS, parsePreferences, type Preferences } from "../../server/prefs";
   import type { Pin } from "../../server/processes";
@@ -69,6 +68,8 @@
           server: entry.connection.name,
           dialect: entry.adapter.dialect,
           key: `${entry.connection.id}:${event.id}`,
+          // CURRENT_USER() carries a host part on MySQL.
+          ownAccount: event.user !== null && event.user === entry.state.info?.user.split("@")[0],
         })),
       )
       .sort((a, b) => a.at - b.at),
@@ -194,7 +195,7 @@
           if (!customInterval) changeInterval(Number(event.currentTarget.value));
         }}
       >
-        {#each intervals as seconds}<option value={String(seconds)}>{formatDuration(seconds)}</option>{/each}
+        {#each intervals as seconds}<option value={String(seconds)}>{seconds} s</option>{/each}
         <option value="custom">{t("custom")}</option>
       </select>
     </label>
@@ -228,7 +229,7 @@
           <div class="empty">{t("pickAndStart")}</div>
         {:else if view === "processes"}
           {#each entries.filter((entry) => entry.state.error) as entry (entry.connection.id)}
-            <p class="notice error">{t("serverError", { server: entry.connection.name, error: entry.state.error!.message })}</p>
+            <p class="notice error">{t("serverError", { server: entry.connection.name, error: `${t(errorKeys[entry.state.error!.kind])} (${entry.state.error!.message})` })}</p>
           {/each}
           {#each entries.filter((entry) => entry.state.info && !entry.state.info.canReadAllStats) as entry (entry.connection.id)}
             <p class="notice">{t("serverError", { server: entry.connection.name, error: t(entry.adapter.dialect === "mysql" ? "needsProcess" : "needsStats") })}</p>

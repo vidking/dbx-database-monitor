@@ -34,6 +34,8 @@ export interface MonitorEvent {
   server?: string;
   dialect?: "postgres" | "mysql";
   key?: string;
+  /** The session belongs to the account the monitor reads with. */
+  ownAccount?: boolean;
   id: number;
   type: EventType;
   evidence: Evidence;

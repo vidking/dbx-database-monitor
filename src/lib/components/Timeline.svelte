@@ -48,6 +48,8 @@
   const warn: EventType[] = ["long_query", "slow_queries"];
 
   let category = $state("");
+  // DBX's pooled connections come and go under the monitoring account.
+  let hideOwn = $state(true);
   let search = $state("");
   let filtered = $derived.by(() => {
     const types = categories.find(([id]) => id === category)?.[2];
@@ -56,6 +58,7 @@
       .filter(
         (event) =>
           (!types || types.includes(event.type)) &&
+          !(hideOwn && event.ownAccount && (event.type === "session_started" || event.type === "session_gone")) &&
           (!needle ||
             [event.server ?? null, event.pid, event.user, event.database, event.application, event.query, event.detail].some(
               (value) => value !== null && String(value).toLowerCase().includes(needle),
@@ -78,6 +81,7 @@
     <select bind:value={longQueryS}>{#each [5, 30, 60, 300, 900] as s}<option value={s}>{formatDuration(s)}</option>{/each}</select>
   </label>
   <label title={t("showSqlWarning")}><input type="checkbox" bind:checked={revealSql} />{t("showSql")}</label>
+  {#if multiServer}<label><input type="checkbox" bind:checked={hideOwn} />{t("hideOwnLogins")}</label>{/if}
   <button type="button" onclick={onclear} disabled={events.length === 0}>{t("clearEvents")}</button>
 </div>
 <div class="muted note">{t("timelineNote")}</div>

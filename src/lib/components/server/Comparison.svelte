@@ -37,7 +37,7 @@
   let notice = $state("");
 
   // Names of different engine families are unrelated, so they are never mixed.
-  let families = $derived([...new Set(entries.map((entry) => entry.adapter.dialect))]);
+  let families = $derived([...new Set(entries.map((entry) => entry.adapter.dialect))].sort());
   let active = $derived(families.includes(family as never) ? family : (families[0] ?? ""));
   let members = $derived(entries.filter((entry) => entry.adapter.dialect === active));
   let columns = $derived(
@@ -141,7 +141,7 @@
       </thead>
       <tbody>
         {#each rows.slice(0, RENDER_LIMIT) as row (row.name)}
-          <tr class:differs={columns.length > 1 && row.differs} class:selected={detail === row.name}>
+          <tr class:differs={kind === "variables" && columns.length > 1 && row.differs} class:selected={detail === row.name}>
             <td><button type="button" class="link" onclick={() => (detail = row.name)}>{row.name}</button></td>
             {#each row.cells as item, index (columns[index]!.connectionId)}
               <td class="value mono">{shownValue(item)}</td>
