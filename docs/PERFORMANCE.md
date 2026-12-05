@@ -45,7 +45,8 @@ share of one core. Statement rates come from each server's transaction counter
 | 5 | 5 min | 7.5 % (10.1) | 643 MB | 0.67 |
 | 10 | 5 min | 11.3 % (14.3) | 760 MB | 0.66 |
 | 20 | 5 min | 18.5 % (22.0) | 806 MB | 0.66 |
-| 50 | first 15 min of a 30 min run | about 34 % | about 840–870 MB | not valid |
+| none (50 connections open) | 3 min | 1.3 % (1.8) | 795 MB | 0.04 |
+| 50 | 30 min | 29.3 % (36.5) | 889 MB | about 0.64 (see below) |
 
 Sampling cycle as reported by the plugin, no failures or timeouts:
 
@@ -53,14 +54,31 @@ Sampling cycle as reported by the plugin, no failures or timeouts:
 | --- | --- | --- | --- |
 | 10 | 17 ms | 47 ms | 174 ms |
 | 20 | 15 ms | 45 ms | 146 ms |
+| 50 | 15 ms | 38 ms | 67 ms |
 
-- The 30-minute run with 50 servers is **incomplete**: DBX exited after about
+Percentiles cover each server's last 200 cycles.
+
+The 30-minute run with 50 servers, in 5-minute windows:
+
+| Minutes | 0–5 | 5–10 | 10–15 | 15–20 | 20–25 | 25–30 |
+| --- | --- | --- | --- | --- | --- | --- |
+| CPU mean | 30.5 % | 29.3 % | 28.6 % | 29.1 % | 28.8 % | 29.2 % |
+| PSS mean (MB) | 847 | 842 | 901 | 1001 | 900 | 845 |
+
+- 18 590 cycles, 55 127 statements, no failures and no timeouts; intervals
+  between 4.5 and 5.5 s.
+- PSS moves between 740 and 1090 MB and ends where it began: no sustained growth
+  in this run.
+- The workstation was suspended for 10 minutes (lid closed) at the start of the
+  run. CPU and memory sampling does not count suspended time. Monitoring resumed
+  on its own, with no failed cycle. The server-side rate was computed against
+  wall-clock time and is not used: the figure given comes from the plugin's
+  statement count over awake time, plus the measurement noise.
+
+- A first 30-minute run with 50 servers was **discarded**: DBX exited after about
   17 minutes. No core dump and no out-of-memory record were found; the timing
   suggests it was closed from outside, which could not be confirmed.
-- Mean PSS over the three complete 5-minute windows was 844, 859 and 872 MB,
-  with minima of 767, 784 and 760 MB. Too short to tell growth from garbage
-  collection.
 
-Pending: 50 servers sustained, 100 servers, several connections to one server,
+Pending: a 60-minute session, 100 servers, several connections to one server,
 a frozen server, recovery, SQL editor responsiveness, comparison with 0.3.0,
 MySQL-family servers and repeated runs.
