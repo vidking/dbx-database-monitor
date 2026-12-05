@@ -28,7 +28,7 @@ export function classifyError(error: unknown): ErrorKind {
   if (/access to this connection was denied|PLUGIN_DATA_ACCESS_NOT_GRANTED/i.test(message)) return "denied";
   if (/connection is not open|connection config not found|connection (closed|reset|refused)|broken pipe/i.test(message)) return "closed";
   if (/timed? ?out|statement timeout|canceling statement|maximum statement execution time/i.test(message)) return "timeout";
-  if (/permission denied|insufficient privilege|command denied to user|access denied; you need|not enough privileges|ACCESS_DENIED\)|ORA-00942|ORA-01031|permission was denied|does not have permission|only users with [\w ,]+ privileges? are allowed/i.test(message)) return "permission";
+  if (/permission denied|insufficient privilege|command denied to user|command denied to|access denied; you need|not enough privileges|ACCESS_DENIED\)|ORA-00942|ORA-01031|permission was denied|does not have permission|only users with [\w ,]+ privileges? are allowed/i.test(message)) return "permission";
   return "other";
 }
 

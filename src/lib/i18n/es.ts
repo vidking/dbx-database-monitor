@@ -231,6 +231,7 @@ export const es: Messages = {
   hUnavailable: "Módulos no disponibles",
   partialVisibility: "Los privilegios de este usuario ocultan parte del servidor.",
   needsViewActivity: "Este usuario no tiene VIEWACTIVITY: solo se listan sus propias sesiones.",
+  grantOceanbase: "Requiere SELECT sobre la base de datos oceanbase.",
   analyticsNote: "Totales por forma de sentencia desde el arranque del servidor o el último reinicio de estadísticas. El servidor normaliza los textos.",
   calls: "Ejecuciones",
   totalTime: "Tiempo total",

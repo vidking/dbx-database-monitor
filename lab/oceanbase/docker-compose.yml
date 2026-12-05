@@ -1,0 +1,16 @@
+# Disposable OceanBase CE for development and testing only. It needs about
+# 4 GiB of memory and a couple of minutes to boot; CI does not run this lab.
+#
+#   lab/oceanbase/up.sh
+name: dbx-database-monitor-lab-oceanbase
+
+services:
+  db:
+    image: ${OCEANBASE_IMAGE:-oceanbase/oceanbase-ce:latest}
+    environment:
+      MODE: mini
+    ports:
+      - "127.0.0.1:${LAB_OCEANBASE_PORT:-52881}:2881"
+  client:
+    image: mysql:8.4
+    command: ["sleep", "infinity"]

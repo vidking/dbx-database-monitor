@@ -229,6 +229,7 @@ export const en = {
   hUnavailable: "Unavailable modules",
   partialVisibility: "This user's privileges hide part of the server.",
   needsViewActivity: "This user does not have VIEWACTIVITY: only its own sessions are listed.",
+  grantOceanbase: "Needs SELECT on the oceanbase database.",
   analyticsNote: "Totals per statement shape since the server started or its statistics were reset. Texts are normalised by the server.",
   calls: "Count",
   totalTime: "Total time",

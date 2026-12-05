@@ -19,6 +19,7 @@ import type {
 } from "../../monitor/types";
 import { toBool, toNumber, toText } from "../../monitor/value";
 import { MONITOR_TAG } from "../postgres/queries";
+import { oceanbaseAdapter } from "../oceanbase/adapter";
 import { tidbAdapter } from "../tidb/adapter";
 import * as parse from "./parse";
 import * as q from "./queries";
@@ -309,10 +310,11 @@ export const mysqlAdapter: MonitorAdapter = {
   dialect: "mysql",
   errorCounters: ["Aborted_connects", "Aborted_clients", "deadlocks", "Slow_queries"],
   metrics: [...GLOBAL_METRICS, ...INNODB_METRICS],
-  /** TiDB connections are "mysql" to DBX. */
+  /** TiDB and OceanBase connections are "mysql" to DBX. */
   async refine(run: QueryRunner): Promise<MonitorAdapter> {
     const version = toText((await run(q.versionQuery(), 1)).rows[0]?.version);
-    return version?.includes("TiDB") ? tidbAdapter : mysqlAdapter;
+    if (version?.includes("TiDB")) return tidbAdapter;
+    return version?.includes("OceanBase") ? oceanbaseAdapter : mysqlAdapter;
   },
 
   detect,

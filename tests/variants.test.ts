@@ -14,6 +14,7 @@ describe("handover", () => {
   it("follows what the server says it is", async () => {
     expect(await mysqlAdapter.refine!(answers("8.0.11-TiDB-v7.5.1"))).toBe(tidbAdapter);
     expect(await mysqlAdapter.refine!(answers("8.4.3"))).toBe(mysqlAdapter);
+    expect((await mysqlAdapter.refine!(answers("5.7.25-OceanBase_CE-v4.4.2.1"))).engine).toBe("oceanbase");
     expect(await postgresAdapter.refine!(answers("CockroachDB CCL v26.4.2 (x86_64)"))).toBe(cockroachAdapter);
     expect(await postgresAdapter.refine!(answers("PostgreSQL 17.2"))).toBe(postgresAdapter);
   });
