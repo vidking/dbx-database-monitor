@@ -4,6 +4,7 @@ import { writeFileSync } from "node:fs";
 import * as clickhouse from "../../src/lib/adapters/clickhouse/queries.ts";
 import * as cockroach from "../../src/lib/adapters/cockroach/queries.ts";
 import * as tidb from "../../src/lib/adapters/tidb/queries.ts";
+import * as sqlserver from "../../src/lib/adapters/sqlserver/queries.ts";
 import * as mysql from "../../src/lib/adapters/mysql/queries.ts";
 import * as postgres from "../../src/lib/adapters/postgres/queries.ts";
 
@@ -36,11 +37,14 @@ files["mysql-probe-admission"] = "SELECT 1";
 for (const statement of ["replica", "slave", "allSlaves"] as const) files[`mysql-replica-${statement}`] = mysql.replicaStatusQuery(statement);
 files["mysql-eventDefinition"] = mysql.eventDefinitionQuery("it's`;DROP", "x'\\");
 // Unprefixed names are checked with the PostgreSQL dialect.
-for (const [prefix, module] of Object.entries({ clickhouse, cockroach, "mysql-tidb": tidb })) {
+for (const [prefix, module] of Object.entries({ clickhouse, cockroach, sqlserver, "mysql-tidb": tidb })) {
   for (const [name, query] of Object.entries(module)) {
     if (typeof query === "function") files[`${prefix}-${name}`] = query();
   }
 }
+files["sqlserver-sessions-full"] = sqlserver.sessionsQuery(true);
+files["sqlserver-sessions-limited"] = sqlserver.sessionsQuery(false);
+delete files["sqlserver-sessionsQuery"];
 files.pgVersion = postgres.versionQuery();
 files["mysql-version"] = mysql.versionQuery();
 for (const [name, sql] of Object.entries(files)) writeFileSync(`${out}/${name}.sql`, sql);

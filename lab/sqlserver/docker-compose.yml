@@ -1,0 +1,15 @@
+# Disposable SQL Server Developer Edition for development and testing only.
+# Running it accepts Microsoft's SQL Server EULA. Port bound to loopback.
+#
+#   lab/sqlserver/up.sh
+name: dbx-database-monitor-lab-sqlserver
+
+services:
+  db:
+    image: ${SQLSERVER_IMAGE:-mcr.microsoft.com/mssql/server:2022-latest}
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: Lab_only_password1
+    ports:
+      - "127.0.0.1:${LAB_SQLSERVER_PORT:-51433}:1433"
