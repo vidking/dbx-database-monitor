@@ -5,7 +5,7 @@
 import type { MessageKey } from "../i18n";
 
 /** SQL lexical family, used to mask literals correctly. */
-export type Dialect = "postgres" | "mysql" | "clickhouse" | "sqlserver" | "oracle" | "sqlite" | "duckdb";
+export type Dialect = "postgres" | "mysql" | "clickhouse" | "sqlserver" | "oracle" | "sqlite" | "duckdb" | "snowflake";
 
 /** Process, thread or query identifier as the server names it. */
 export type SessionId = number | string;

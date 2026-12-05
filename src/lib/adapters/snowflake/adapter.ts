@@ -94,7 +94,7 @@ export function overviewOf(sessions: Session[] | null): Overview {
 
 export const snowflakeAdapter: MonitorAdapter = {
   engine: "snowflake",
-  dialect: "oracle",
+  dialect: "snowflake",
   metrics: [],
   minIntervalMs: SNOWFLAKE_MIN_INTERVAL_MS,
   warning: "snowflakeWarning",

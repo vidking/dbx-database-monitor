@@ -89,4 +89,6 @@
   dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
   .problem { color: var(--dm-danger); }
   summary { cursor: pointer; }
+  .card { min-width: 0; }
+  .card th, .card td { white-space: normal; padding: 4px 6px; overflow-wrap: anywhere; }
 </style>

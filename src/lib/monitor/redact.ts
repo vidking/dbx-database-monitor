@@ -75,6 +75,17 @@ const PATTERNS: Record<Dialect, RegExp> = {
     ].join("|"),
     "g",
   ),
+  // Backslashes escape inside quotes, $$ delimits strings, // also comments.
+  snowflake: new RegExp(
+    [
+      String.raw`(?<comment>(?:--|\/\/)[^\n]*|${BLOCK_COMMENT})`,
+      String.raw`(?<string>'(?:\\[\s\S]|''|[^'\\])*(?:'|\\?$))`,
+      String.raw`(?<dollar>\$\$[\s\S]*?(?:\$\$|$))`,
+      String.raw`(?<identifier>"(?:""|[^"])*(?:"|$)|:?${WORD}|:\d+|\$\d+)`,
+      NUMBER,
+    ].join("|"),
+    "g",
+  ),
   // DuckDB follows PostgreSQL's lexical rules.
   duckdb: /(?:)/g,
 };
