@@ -319,6 +319,9 @@ export const mysqlAdapter: MonitorAdapter = {
           ? { ok: false, error: "", reason: info.unavailable.lockList }
           : await section(() => sampleLocks(run, info));
     }
+    // Nothing readable at all is a failed cycle: the server is reported as failing
+    // and the poller backs off.
+    if (!overview.ok && !sessions.ok) throw new Error(sessions.error);
     return { takenAt: Date.now(), overview, sessions, locks };
   },
 

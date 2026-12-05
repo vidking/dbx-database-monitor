@@ -218,3 +218,11 @@ describe("server monitor manager", () => {
     manager.dispose();
   });
 });
+
+describe("a server that stops answering", () => {
+  it.each(["mysql", "postgres"])("is a failed cycle for %s, not an empty server", async (engine) => {
+    const run: QueryRunner = async () => Promise.reject(new Error("Server has gone away"));
+    const info = { versionNum: 170000, unavailable: {}, features: {}, canReadAllStats: true } as unknown as ServerInfo;
+    await expect(adapterFor(engine)!.sample(run, info, { includeLocks: false })).rejects.toThrow("gone away");
+  });
+});
