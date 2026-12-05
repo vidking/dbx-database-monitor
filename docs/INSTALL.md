@@ -44,6 +44,7 @@ GRANT SLAVE MONITOR ON *.* TO 'your_user'@'%';
 ```
 
 Scheduled events are listed only for schemas where the user has `EVENT`.
+Other engines: see [privileges](COMPATIBILITY.md#privileges).
 
 ## Remove
 

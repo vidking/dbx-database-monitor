@@ -7,21 +7,24 @@ Un **Monitor de servidores** de solo lectura que funciona dentro de
 con las conexiones que ya tienes. No necesitas agentes, servidores, Docker ni
 Node.js.
 
-> **Estado: 0.2.0, versión preliminar.** Certificado a mano en DBX Desktop 0.6.77
-> sobre Linux con servidores de laboratorio. Windows y macOS no están probados y
+> **Estado: 0.3.0, versión preliminar.** Certificado a mano en DBX Desktop 0.6.77
+> sobre Linux con servidores de laboratorio (no todos los motores). Windows y macOS no están probados y
 > aún no está en DBX Store. Ver [resultados y límites](docs/TESTING.md).
 
 ## Funciones
 
-- Un solo panel para muchas conexiones: PostgreSQL 12+, MySQL 5.7+,
-  MariaDB 10.6+ y Percona Server.
+- Un solo panel para muchas conexiones. Certificados dentro de DBX: PostgreSQL,
+  MySQL, MariaDB, Percona Server, SQL Server, ClickHouse y SQLite. Verificados
+  solo contra laboratorios: Oracle, DuckDB, TiDB, CockroachDB y OceanBase.
+  Experimental y nunca ejecutado: Snowflake.
+- Vista de salud con indicadores reales y diagnóstico de conexión.
 - Lista de procesos consolidada: filtros, orden, columnas, fijado, detalle con
   bloqueos y exportación a CSV y JSON.
 - Comparación de variables y estado, con diferencias y tasas.
 - Vistas por servidor: resumen, sesiones, transacciones, bloqueos y árbol de
   bloqueos, eventos de espera; en MySQL y MariaDB además InnoDB, analítica de
   consultas, eventos programados y replicación.
-- Línea de tiempo construida a partir de muestras sucesivas.
+- Línea de tiempo construida a partir de muestras, con filtros y exportación.
 - Un servidor lento, cerrado o denegado no detiene a los demás.
 
 ## Uso
@@ -42,8 +45,8 @@ acceso se deniega sin preguntar.
   peticiones de red. Sin telemetría.
 - No consulta nada hasta que inicias el monitoreo.
 - Los literales SQL y las variables sensibles se muestran enmascarados.
-- Solo guarda preferencias (favoritos, grupos, intervalo, columnas y qué
-  conexiones autorizaste). Nunca datos ni SQL.
+- Solo guarda preferencias (favoritos, grupos, intervalo y columnas). Nunca
+  datos, SQL ni estado de permisos: el acceso lo decide DBX.
 
 Funciona por **muestreo**: una sentencia más corta que el intervalo puede no
 verse. No es una auditoría.

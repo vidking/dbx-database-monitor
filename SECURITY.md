@@ -11,7 +11,7 @@ credentials or production data.
 | `host.data:read` | Read monitoring views, per connection, with your consent |
 | `host.connections:read` | List connections, without secrets |
 | `host.workbench` | Open tabs and the bottom panel, set titles |
-| `host.storage` | Preferences: favorites, groups, interval, columns, authorised connection ids |
+| `host.storage` | Preferences only: favorites, groups, interval, columns. No permission state; DBX alone decides access |
 
 No network, clipboard-read, AI or observation permission is requested. Guarantees
 and their limits: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#security).

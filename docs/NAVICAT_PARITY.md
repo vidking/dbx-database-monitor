@@ -40,15 +40,16 @@ API for it; it is absent, not simulated. **Not built**: possible, not done.
 | --- | --- | --- | --- | --- |
 | One monitor for several servers | Global Server Monitor workbench | All supported | Done | Connections must already be open in DBX |
 | Choose servers from a checklist | Connection explorer with multi-selection, search, filters; engines can be mixed | All connections listed | Done | DBX's own folders are not exposed to plugins; groups are the monitor's own |
-| Consolidated process list | Process list with a server column | PostgreSQL, MySQL family | Done | Sampled, not streamed |
+| Consolidated process list | Process list with a server column | Server engines with sessions | Done | Sampled, not streamed; per engine in [COMPATIBILITY](COMPATIBILITY.md) |
 | End process | None | — | **Blocked** | The plugin API is read-only by design |
-| Variables tab | Variables compared side by side, per family | PostgreSQL, MySQL family | Done | Reading only |
+| Variables tab | Variables compared side by side, per family | All but CockroachDB status | Done | Reading only |
 | Edit a variable | None | — | **Blocked** | Same reason |
 | Status tab | Status with deltas and per-second rates | PostgreSQL, MySQL family | Done | PostgreSQL has no `SHOW STATUS`; totals of `pg_stat_database` are shown |
 | On Top a process | Pin: the row stays at the top of the table | All supported | Done | |
 | Auto refresh on/off | Toolbar switch | All supported | Done | |
 | Set auto-refresh time | 1, 3, 5, 10, 15, 30, 60 s or custom | All supported | Done | A slow server stretches its own cycle |
-| Oracle, MongoDB | None | — | Not built (Oracle), **Blocked** (MongoDB) | See [COMPATIBILITY](COMPATIBILITY.md) |
+| Oracle | Adapter | Oracle | Not verified inside DBX | Lab only |
+| MongoDB | None | — | **Blocked** | See [COMPATIBILITY](COMPATIBILITY.md) |
 
 ## Beyond the reference
 
@@ -63,8 +64,9 @@ API for it; it is absent, not simulated. **Not built**: possible, not done.
 | Blocking tree, lock list, metadata locks | Done |
 | Event timeline merged across servers, built from samples | Done |
 | InnoDB, query analytics, scheduled events, replication | Done on MySQL 8.4 inside DBX |
-| Database Health summary | Not built |
-| CPU time per process | Not built: PostgreSQL does not expose it; not collected for MySQL |
+| Database Health summary and connection diagnostics | Done |
+| CPU time per process | Built for SQL Server, Oracle and ClickHouse where exposed |
+| Timeline filters and export | Built, not verified in DBX |
 
 ## Administrative actions
 

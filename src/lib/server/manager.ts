@@ -59,7 +59,7 @@ export class ServerMonitorManager {
 
   /**
    * Starts the given connections that are not running yet. Connections DBX has
-   * not authorised before are admitted one at a time, so that permission
+   * not let through in this session are admitted one at a time, so that permission
    * dialogs do not pile up.
    */
   start(connections: HostConnection[]): Promise<void> {

@@ -34,6 +34,38 @@ database `lab`, user `lab_monitor` or `lab_limited`, password
 Turning the unsigned-package switch off afterwards only blocks further manual
 installs: the installed plugin kept working after a restart.
 
+## 0.3.0 certification (2026-12-04)
+
+| | |
+| --- | --- |
+| Package | `io.github.vidking.database-monitor-0.3.0-universal.dbxp` |
+| SHA-256 | `19e2b2e4ee9593797ce37ac2b307c59b604f953243a5933c61afa85204c48927` |
+| Host | DBX 0.6.77 on Arch Linux, WebKitGTK, private X server, synthetic input, isolated profile |
+
+A short run. Verified inside DBX (on a build that differs from this package only
+in Snowflake masking and the layout of the Health error table):
+
+| Check | Observed |
+| --- | --- |
+| Upgrade 0.2.0 → 0.3.0 | Same plugin id; grants and a favorite kept |
+| Eight connections at once | PostgreSQL 17.12 (two users), MySQL 8.4.13, MariaDB 11.4.14, Percona 8.0.46, SQL Server 16.0.4325, ClickHouse 25.8.33, SQLite 3.51.3 |
+| Consent | New connections asked one at a time; authorised ones ran meanwhile |
+| Sessionless and limited sources | SQLite and the unprivileged PostgreSQL user explained, `—` shown |
+| Health view | Indicators and error counters per server |
+| Stop monitoring | Sampling stopped |
+| Cost, 8 servers at 5 s | 9.8 % of one core and 509 MiB PSS for the whole DBX process tree; 1.0 % CPU stopped (30 s samples, one run) |
+
+Found there and fixed afterwards, not re-verified in DBX: the Health error table
+overflowed its card.
+
+Not verified in 0.3.0: Oracle, DuckDB, TiDB, CockroachDB, OceanBase and
+Snowflake inside DBX; timeline export; 5/10/20/50 connection series, latency,
+effective polling rate and query counts; copy row; English interface; SSH; TLS;
+replication views against a real replica; multi-node Galera/XtraDB; native
+Wayland; Flatpak; other DBX versions; Windows and macOS.
+
+![Health view](evidence/server-monitor-health.png)
+
 ## 0.2.0 certification (2026-12-04)
 
 | | |

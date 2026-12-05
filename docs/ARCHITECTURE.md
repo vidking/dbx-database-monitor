@@ -33,7 +33,7 @@ the server (version, available tables).
   independent.
 - **One limiter** keeps within DBX's four concurrent queries per workbench.
 - **Admission.** Each connection first runs `SELECT 1`. Connections not
-  authorised before are admitted one at a time so consent dialogs do not pile up.
+  not yet let through in this session are admitted one at a time so consent dialogs do not pile up.
 - **Identity.** A process is connection + id + user + client, with a start-time
   tolerance. Ids are reused and repeat across servers.
 - **Overdue and refused.** After 10 s without an answer a server's rows are

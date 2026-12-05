@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — unreleased
+
+- New adapters: SQL Server, Oracle, ClickHouse, SQLite, DuckDB, TiDB,
+  CockroachDB, OceanBase (MySQL mode) and an experimental, never-run Snowflake.
+- Health view and per-connection diagnostics.
+- Event timeline filters (server, user, type, severity) and CSV/JSON export.
+- PostgreSQL statement statistics and replication; CPU time where exposed.
+- `host.storage` no longer records which connections were authorised.
+- Connection explorer polish.
+
 ## 0.2.0 — unreleased
 
 - Global **Server Monitor**: several connections at once, opened from the

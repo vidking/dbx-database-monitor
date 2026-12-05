@@ -2,26 +2,20 @@
 
 Nothing here is promised. A feature is done only after verification inside DBX.
 
-## 0.2.0 (current, unreleased)
+## 0.3.0 (current, unreleased)
 
-Global Server Monitor for PostgreSQL, MySQL, MariaDB and Percona Server.
+See the [changelog](../CHANGELOG.md) and the per-engine
+[matrix](COMPATIBILITY.md).
 
 ## Next
 
-- Certify on Windows, macOS, Flatpak and native Wayland.
-- Database Health summary.
-- Timeline: filters by server, user and severity; export.
-- Optionally hide the monitor's own pooled sessions from the process list.
-- PostgreSQL query analytics (`pg_stat_statements`, only where already installed)
-  and replication.
-- Galera and multi-node replication tests.
-
-## Engines
-
-- P1: SQL Server, Oracle, ClickHouse, Snowflake.
-- P2: Redis, MongoDB, Elasticsearch — blocked until DBX offers an API
-  ([proposals](proposals/DBX_API.md)).
+- Verify inside DBX: Oracle, DuckDB, TiDB, CockroachDB, OceanBase, timeline
+  export.
+- Load series (5, 10, 20, 50 connections), SSH, TLS, real replication, Galera.
+- Windows, macOS, Flatpak, native Wayland, other DBX versions.
+- Run Snowflake against an account before claiming support.
 
 ## Blocked by DBX
 
-Cancel query, kill session, edit variables.
+Cancel query, kill session, edit variables, non-SQL engines
+([proposals](proposals/DBX_API.md)).

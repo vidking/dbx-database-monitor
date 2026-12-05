@@ -2,8 +2,10 @@
 
 **Not sent to the DBX project.** Opening an issue or pull request there needs the
 maintainer's explicit decision. Checked against DBX 0.6.77.
+Each section is independent and could be its own issue. No proof-of-concept
+branch has been built.
 
-## 1. Administrative actions
+## 1. Granular administrative actions
 
 A monitor cannot cancel a query or end a session, because `queryData` is
 read-only. That should stay true. A separate API could be:
@@ -32,16 +34,53 @@ Requirements:
 
 `queryData` refuses Redis, MongoDB, Elasticsearch and other non-SQL types. A
 read-only `serverStats` / `listOperations` call, implemented by DBX per driver
-and gated by the same consent, would let a monitor cover them.
+and gated by the same consent, would cover them.
+Upstream: [#15150](https://github.com/t8y2/dbx/issues/15150) (open) asks a
+related question about plugin access to existing connections.
 
-## 3. Smaller gaps found while building
+## 3. Connection groups
 
-| Gap | Effect today |
-| --- | --- |
-| `getConnections` returns no folder or group | The monitor keeps its own groups |
-| It does not say which connections the plugin may already read | The monitor remembers them itself |
-| `connected` can disagree with what `queryData` finds | "Connection is not open" for a server shown as connected |
-| A denial lasts for the workbench session | The user must reopen the monitor to be asked again |
-| At most 4 data queries in flight per workbench | Many servers share four slots |
-| `appSidebar` menu placements are accepted but not drawn | Use the toolbar, command palette or context menu |
-| Linux consent dialogs need `zenity` and fail silently without it | Every request is denied |
+`getConnections` returns no sidebar group, so the monitor keeps its own.
+Proposal: optional `groupId` / `groupName` on every connection a plugin may list.
+Upstream: [#15002](https://github.com/t8y2/dbx/issues/15002) and PR
+[#15003](https://github.com/t8y2/dbx/pull/15003) (both open) add this **only to
+the provider-scoped branch**. Better to comment there than to open a new issue.
+
+## 4. Effective permission state
+
+A plugin cannot ask whether it may already read a connection, so it cannot label
+connections or avoid raising several consent dialogs. Proposal:
+`dataAccess: "granted" | "denied" | "ask"` per listed connection, with no prompt.
+DBX remains the only authority. Related: a denial is cached for the whole
+workbench session; an explicit "ask again" after a user gesture would help.
+
+## 5. Closed connections
+
+A connection listed as `connected` can answer `queryData` with "Connection is not
+open". Proposal: make `connected` mean "queryData can use it", add a stable error
+code, and optionally a change event.
+
+## 6. Data query concurrency
+
+A workbench may have 4 data queries in flight
+(`MAX_CONCURRENT_PLUGIN_DATA_QUERIES`); a fifth is rejected. Many servers share
+four slots. Proposal: queue instead of rejecting, or limit per connection with a
+higher total, and expose the limit in capabilities.
+
+## 7. Sidebar placement
+
+`appSidebar` menu placements are accepted by the manifest but not drawn.
+Proposal: draw them, or reject them at install.
+Upstream: [#10137](https://github.com/t8y2/dbx/issues/10137) (open) discusses
+grouping contributions on other surfaces; PR #10097 added menu contributions.
+
+## 8. Silent consent failure on Linux
+
+Without `zenity` the consent dialog does not appear and access is denied with no
+message. Proposal: detect the failure and tell the user, or fall back to an
+in-app dialog as `host.ai.generateText` does. PR
+[#6981](https://github.com/t8y2/dbx/pull/6981) moved file dialogs to the XDG
+portal; it does not cover this. No existing issue was found by searching.
+
+Searches of upstream issues and pull requests were run on 2026-12-04 and were not
+exhaustive.
