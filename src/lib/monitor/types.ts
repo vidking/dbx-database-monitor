@@ -260,6 +260,10 @@ export interface MonitorAdapter {
   readonly notes?: Partial<Record<"analytics" | "variables", MessageKey>>;
   /** Which privilege to ask for when a module is refused. */
   readonly grantHints?: Partial<Record<ModuleId, MessageKey>>;
+  /** Never polled faster than this, whatever interval the user picks. */
+  readonly minIntervalMs?: number;
+  /** Shown while a server of this engine is monitored. */
+  readonly warning?: MessageKey;
   readonly metrics: MetricSpec[];
   readonly extras: { [K in ExtraId]?: ExtraCollector<K> };
   detect(run: QueryRunner): Promise<ServerInfo>;

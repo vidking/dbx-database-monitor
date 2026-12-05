@@ -205,6 +205,7 @@ export const en = {
   freePages: "Free pages",
   temporaryBytes: "Temporary storage",
   noServerSessions: "This is a file database: there are no server sessions to list.",
+  snowflakeWarning: "Experimental: Snowflake support has never been verified against an account. Querying may keep a warehouse running and consume credits, so it is sampled at most once a minute.",
   analyticsNote: "Totals per statement shape since the server started or its statistics were reset. Texts are normalised by the server.",
   calls: "Count",
   totalTime: "Total time",

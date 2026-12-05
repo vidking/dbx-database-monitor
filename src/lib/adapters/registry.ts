@@ -3,6 +3,7 @@ import type { MonitorAdapter, QueryRunner } from "../monitor/types";
 import { clickhouseAdapter } from "./clickhouse/adapter";
 import { duckdbAdapter } from "./duckdb/adapter";
 import { mysqlAdapter } from "./mysql/adapter";
+import { snowflakeAdapter } from "./snowflake/adapter";
 import { sqliteAdapter } from "./sqlite/adapter";
 import { sqlserverAdapter } from "./sqlserver/adapter";
 import { oracleAdapter } from "./oracle/adapter";
@@ -21,6 +22,7 @@ const ADAPTERS: Record<string, MonitorAdapter> = {
   mariadb: mysqlAdapter,
   clickhouse: clickhouseAdapter,
   oracle: oracleAdapter,
+  snowflake: snowflakeAdapter,
   sqlite: sqliteAdapter,
   duckdb: duckdbAdapter,
   sqlserver: sqlserverAdapter,

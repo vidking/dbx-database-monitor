@@ -90,6 +90,7 @@
       {#if monitor.snapshot}<div>{t("staleData")}</div>{/if}
     </div>
   {/if}
+  {#if adapter.warning}<p class="notice">{t(adapter.warning)}</p>{/if}
   {#if restricted > 0}<p class="notice">{t("limitedVisibility", { count: restricted })}</p>{/if}
   {#if adapter.engine === "mysql" && monitor.info && !monitor.info.canReadAllStats}<p class="notice">{t("needsProcess")}</p>{/if}
 

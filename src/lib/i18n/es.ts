@@ -207,6 +207,7 @@ export const es: Messages = {
   freePages: "Páginas libres",
   temporaryBytes: "Almacenamiento temporal",
   noServerSessions: "Es una base de datos de archivo: no hay sesiones de servidor que listar.",
+  snowflakeWarning: "Experimental: el soporte de Snowflake nunca se ha verificado contra una cuenta. Consultar puede mantener un warehouse encendido y consumir créditos, por eso se muestrea como máximo una vez por minuto.",
   analyticsNote: "Totales por forma de sentencia desde el arranque del servidor o el último reinicio de estadísticas. El servidor normaliza los textos.",
   calls: "Ejecuciones",
   totalTime: "Tiempo total",

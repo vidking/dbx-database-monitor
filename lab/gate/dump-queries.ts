@@ -8,6 +8,7 @@ import * as sqlserver from "../../src/lib/adapters/sqlserver/queries.ts";
 import * as oracle from "../../src/lib/adapters/oracle/queries.ts";
 import * as duckdb from "../../src/lib/adapters/duckdb/queries.ts";
 import * as sqlite from "../../src/lib/adapters/sqlite/queries.ts";
+import * as snowflake from "../../src/lib/adapters/snowflake/queries.ts";
 import * as mysql from "../../src/lib/adapters/mysql/queries.ts";
 import * as postgres from "../../src/lib/adapters/postgres/queries.ts";
 
@@ -40,7 +41,7 @@ files["mysql-probe-admission"] = "SELECT 1";
 for (const statement of ["replica", "slave", "allSlaves"] as const) files[`mysql-replica-${statement}`] = mysql.replicaStatusQuery(statement);
 files["mysql-eventDefinition"] = mysql.eventDefinitionQuery("it's`;DROP", "x'\\");
 // Unprefixed names are checked with the PostgreSQL dialect.
-for (const [prefix, module] of Object.entries({ clickhouse, cockroach, sqlserver, oracle, sqlite, duckdb, "mysql-tidb": tidb })) {
+for (const [prefix, module] of Object.entries({ clickhouse, cockroach, sqlserver, oracle, sqlite, duckdb, snowflake, "mysql-tidb": tidb })) {
   for (const [name, query] of Object.entries(module)) {
     if (typeof query === "function") files[`${prefix}-${name}`] = query();
   }

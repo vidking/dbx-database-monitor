@@ -19,6 +19,7 @@ fn dialect(path: &str) -> DatabaseType {
     match name.split('-').next().unwrap_or_default() {
         "mysql" => DatabaseType::Mysql,
         "clickhouse" => DatabaseType::ClickHouse,
+        "snowflake" => DatabaseType::Snowflake,
         "sqlite" => DatabaseType::Sqlite,
         "duckdb" => DatabaseType::DuckDb,
         "oracle" => DatabaseType::Oracle,
@@ -37,6 +38,8 @@ fn main() {
         (DatabaseType::Mysql, "SET GLOBAL event_scheduler = ON"),
         (DatabaseType::Mysql, "SELECT 1; SELECT 2"),
         (DatabaseType::ClickHouse, "KILL QUERY WHERE 1"),
+        (DatabaseType::Snowflake, "SELECT SYSTEM$ABORT_TRANSACTION(1); SELECT 1"),
+        (DatabaseType::Snowflake, "ALTER SESSION SET QUERY_TAG = 'x'"),
         (DatabaseType::Sqlite, "PRAGMA journal_mode = WAL"),
         (DatabaseType::DuckDb, "CHECKPOINT"),
         (DatabaseType::Oracle, "ALTER SYSTEM KILL SESSION '1,2'"),

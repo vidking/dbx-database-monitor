@@ -61,7 +61,7 @@ export class MonitorController {
     private readonly onState: (state: MonitorState) => void,
   ) {
     this.current = base;
-    this.poller = new Poller(() => this.cycle(), { intervalMs });
+    this.poller = new Poller(() => this.cycle(), { intervalMs: Math.max(intervalMs, base.minIntervalMs ?? 0) });
   }
 
   /** The adapter in use, which may be more specific than the initial one. */
@@ -90,7 +90,7 @@ export class MonitorController {
   }
 
   setInterval(intervalMs: number): void {
-    this.poller.setInterval(intervalMs);
+    this.poller.setInterval(Math.max(intervalMs, this.current.minIntervalMs ?? 0));
   }
 
   /** Locks are only queried while a view needs them. */
