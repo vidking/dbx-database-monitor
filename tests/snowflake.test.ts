@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { parseLock, parseQuery, SNOWFLAKE_MIN_INTERVAL_MS, snowflakeAdapter } from "../src/lib/adapters/snowflake/adapter";
 import { MonitorController } from "../src/lib/monitor/controller";
 import { redactSql } from "../src/lib/monitor/redact";
+import { every } from "./fixtures";
 
 describe("Snowflake adapter (unverified)", () => {
   it("maps documented query and lock rows", () => {
@@ -26,11 +27,11 @@ describe("Snowflake adapter (unverified)", () => {
         if (sql.includes("QUERY_HISTORY")) statements += 1;
         return { rows: sql.includes("CURRENT_VERSION") ? [{ VERSION: "9.1.0" }] : [], truncated: false };
       },
-      1000,
+      every(1),
       () => {},
     );
     controller.start();
-    controller.setInterval(1000);
+    controller.setSchedule(every(1));
     await vi.advanceTimersByTimeAsync(SNOWFLAKE_MIN_INTERVAL_MS - 1000);
     expect(statements).toBe(1);
     controller.dispose();

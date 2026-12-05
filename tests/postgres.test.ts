@@ -5,6 +5,7 @@ import { createRunner } from "../src/lib/adapters/registry";
 import { MonitorController, type MonitorState } from "../src/lib/monitor/controller";
 import { UnsupportedServerError } from "../src/lib/monitor/errors";
 import type { QueryRunner } from "../src/lib/monitor/types";
+import { every } from "./fixtures";
 
 const infoRow = { version_num: "170002", version: "17.2", database_name: "app", user_name: "mon", can_read_all_stats: true };
 const overviewRow = { max_connections: "100", client_connections: 3, active: 1, restricted_sessions: 0, commits: "10" };
@@ -72,7 +73,7 @@ describe("monitor controller", () => {
       throw new Error("Data access to this connection was denied");
     });
     let state: MonitorState | undefined;
-    const controller = new MonitorController(postgresAdapter, run, 1000, (next) => (state = next));
+    const controller = new MonitorController(postgresAdapter, run, every(1), (next) => (state = next));
     controller.start();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(run).toHaveBeenCalledTimes(1);
@@ -88,7 +89,7 @@ describe("monitor controller", () => {
     const controller = new MonitorController(
       postgresAdapter,
       (sql, maxRows) => (closed ? Promise.reject(new Error("Connection is not open")) : healthy(sql, maxRows)),
-      1000,
+      every(1),
       (next) => (state = next),
     );
     controller.start();
@@ -114,7 +115,7 @@ describe("monitor controller", () => {
       return inner(sql, maxRows);
     });
     const onState = vi.fn();
-    const controller = new MonitorController(postgresAdapter, run, 1000, onState);
+    const controller = new MonitorController(postgresAdapter, run, every(1), onState);
     controller.start();
     controller.dispose();
     const published = onState.mock.calls.length;

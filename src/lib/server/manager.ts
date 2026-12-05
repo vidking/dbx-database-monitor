@@ -8,6 +8,7 @@ import type { HostConnection, QueryDataRequest, QueryDataResult } from "../host/
 import { MonitorController, NO_DIAGNOSTICS, type MonitorState } from "../monitor/controller";
 import { classifyError, errorMessage } from "../monitor/errors";
 import { Cancelled, Limiter } from "../monitor/limiter";
+import type { Intervals } from "../monitor/schedule";
 import type { ExtraId, MonitorAdapter } from "../monitor/types";
 
 export interface ServerEntry {
@@ -23,7 +24,11 @@ export interface ManagerOptions {
   queryData: (request: QueryDataRequest) => Promise<QueryDataResult>;
   adapterFor: (dbType: string) => MonitorAdapter | null;
   onChange: (entries: ServerEntry[]) => void;
-  intervalMs: number;
+  intervals: Intervals;
+  /** Random variation of each server's interval. */
+  jitter?: number;
+  /** Delay between the first samples of connections started together. */
+  staggerMs?: number;
 }
 
 const EMPTY: MonitorState = { diagnostics: NO_DIAGNOSTICS, info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false, slow: false };
@@ -43,14 +48,14 @@ export class ServerMonitorManager {
    * the one-at-a-time admission; never stored, and forgotten on refusal.
    */
   private readonly admitted = new Set<string>();
-  private intervalMs: number;
+  private intervals: Intervals;
   private longQueryS = 60;
   private extra: ExtraId | null = null;
   private notifyTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
   constructor(private readonly options: ManagerOptions) {
-    this.intervalMs = options.intervalMs;
+    this.intervals = options.intervals;
   }
 
   list(): ServerEntry[] {
@@ -65,12 +70,15 @@ export class ServerMonitorManager {
   start(connections: HostConnection[]): Promise<void> {
     if (this.disposed) return Promise.resolve();
     const pending: Promise<void>[] = [];
+    let position = 0;
     for (const connection of connections) {
       const adapter = this.options.adapterFor((connection.dbType ?? "").toLowerCase());
       if (!adapter || this.entries.has(connection.id)) continue;
       const entry = this.createEntry(connection, adapter);
       this.entries.set(connection.id, entry);
-      const admit = () => this.admit(entry);
+      // At most one process-list interval from first to last.
+      const delay = Math.min(position++ * (this.options.staggerMs ?? 0), this.intervals.processes * 1000);
+      const admit = () => this.admit(entry, delay);
       if (this.admitted.has(connection.id)) pending.push(admit());
       else pending.push((this.admissions = this.admissions.then(admit)));
     }
@@ -114,9 +122,9 @@ export class ServerMonitorManager {
     }
   }
 
-  setInterval(intervalMs: number): void {
-    this.intervalMs = intervalMs;
-    for (const entry of this.entries.values()) entry.controller.setInterval(intervalMs);
+  setSchedule(intervals: Intervals): void {
+    this.intervals = intervals;
+    for (const entry of this.entries.values()) entry.controller.setSchedule(intervals);
   }
 
   setLongQueryThreshold(seconds: number): void {
@@ -132,17 +140,24 @@ export class ServerMonitorManager {
 
   private createEntry(connection: HostConnection, adapter: MonitorAdapter): ServerEntry {
     let entry: ServerEntry;
+    let controller: MonitorController | undefined;
     const run = createRunner(
-      (request) => this.limiter.run(() => this.options.queryData(request), () => this.aborted.has(entry)),
+      (request) => this.limiter.run(() => this.options.queryData(request), () => this.aborted.has(entry), controller?.lane),
       connection.id,
       connection.database ?? "",
     );
-    const controller = new MonitorController(adapter, run, this.intervalMs, (state) => {
-      entry.state = state;
-      entry.adapter = controller.adapter;
-      if (state.error?.kind === "denied") this.admitted.delete(connection.id);
-      this.notify();
-    });
+    controller = new MonitorController(
+      adapter,
+      run,
+      this.intervals,
+      (state) => {
+        entry.state = state;
+        entry.adapter = controller!.adapter;
+        if (state.error?.kind === "denied") this.admitted.delete(connection.id);
+        this.notify();
+      },
+      { jitter: this.options.jitter ?? 0 },
+    );
     entry = { connection, adapter, controller, state: EMPTY, admitting: true };
     controller.setLongQueryThreshold(this.longQueryS);
     if (this.extra) controller.setActiveExtra(this.extra);
@@ -150,7 +165,7 @@ export class ServerMonitorManager {
     return entry;
   }
 
-  private async admit(entry: ServerEntry): Promise<void> {
+  private async admit(entry: ServerEntry, delayMs: number): Promise<void> {
     if (this.aborted.has(entry)) return;
     try {
       await this.limiter.run(
@@ -172,7 +187,12 @@ export class ServerMonitorManager {
     }
     if (this.aborted.has(entry)) return;
     entry.admitting = false;
-    entry.controller.start();
+    const start = () => {
+      if (!this.aborted.has(entry)) entry.controller.start();
+    };
+    // Not awaited: the next connection's consent must not wait for this delay.
+    if (delayMs > 0) setTimeout(start, delayMs);
+    else start();
     this.notify();
   }
 

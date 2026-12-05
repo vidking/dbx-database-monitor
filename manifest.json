@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.github.vidking.database-monitor",
   "name": "Database Monitor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "vidking",
   "description": "Read-only Server Monitor for several database connections at once: PostgreSQL, MySQL, MariaDB, Percona, SQL Server, Oracle, ClickHouse and more.",
   "icon": "assets/plugin.svg",

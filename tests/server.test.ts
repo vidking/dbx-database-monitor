@@ -9,9 +9,10 @@ import type { QueryRunner, ServerInfo, Session, StatusData } from "../src/lib/mo
 import { compare } from "../src/lib/server/compare";
 import { toCsv, toJson } from "../src/lib/server/export";
 import { ServerMonitorManager, type ServerEntry } from "../src/lib/server/manager";
-import { clampInterval, DEFAULTS, parsePreferences } from "../src/lib/server/prefs";
+import { DEFAULTS, parsePreferences } from "../src/lib/server/prefs";
 import { NO_FILTER, processRows, selectProcesses, updatePins, type Pin } from "../src/lib/server/processes";
 import { formatSql } from "../src/lib/server/sqlFormat";
+import { every } from "./fixtures";
 
 const session = (pid: number, patch: Partial<Session> = {}): Session => ({
   pid, leaderPid: null, database: "lab", user: "u", application: null, client: "h:1", backendType: "client backend",
@@ -122,9 +123,12 @@ describe("export and preferences", () => {
 
   it("ignores malformed stored preferences", () => {
     expect(parsePreferences(null)).toEqual(DEFAULTS);
-    expect(parsePreferences({ favorites: [1, "a"], intervalS: 0, groups: [] })).toMatchObject({ favorites: ["a"], intervalS: 1, groups: {} });
-    expect(clampInterval(Number.NaN)).toBe(5);
-    expect(clampInterval(999_999)).toBe(3600);
+    expect(parsePreferences({ favorites: [1, "a"], profile: "turbo", custom: { processes: 0, status: "1" }, groups: [] })).toMatchObject({
+      favorites: ["a"],
+      profile: "balanced",
+      custom: { processes: 1 },
+      groups: {},
+    });
   });
 
   it("breaks statements without touching quoted text", () => {
@@ -169,7 +173,7 @@ describe("server monitor manager", () => {
       queryData: (request) => (sent.push(request), handle(request)),
       adapterFor,
       onChange: (entries) => (latest = entries),
-      intervalMs: 1000,
+      intervals: every(1),
     });
     return { manager, sent, entries: () => latest };
   }
@@ -242,7 +246,7 @@ describe("revoked access", () => {
       const rows = /pg_settings/.test(sql) ? [] : [{ version_num: 170000, version: "17.0", uptime_s: 1, pid: 1 }];
       return { rows, truncated: false };
     };
-    const controller = new MonitorController(adapterFor("postgres")!, run, 1000, (next) => (state = next));
+    const controller = new MonitorController(adapterFor("postgres")!, run, every(1), (next) => (state = next));
     controller.start();
     await vi.advanceTimersByTimeAsync(50);
     expect(state.snapshot).not.toBeNull();
@@ -262,7 +266,7 @@ describe("a server that does not answer", () => {
   it("is reported as overdue while the cycle is still waiting", async () => {
     vi.useFakeTimers();
     let state!: MonitorState;
-    const controller = new MonitorController(adapterFor("postgres")!, () => new Promise(() => {}), 1000, (next) => (state = next));
+    const controller = new MonitorController(adapterFor("postgres")!, () => new Promise(() => {}), every(1), (next) => (state = next));
     controller.start();
     await vi.advanceTimersByTimeAsync(SLOW_CYCLE_MS - 100);
     expect(state.slow).toBe(false);
@@ -296,7 +300,7 @@ describe("many servers", () => {
       },
       adapterFor,
       onChange: () => {},
-      intervalMs: 1000,
+      intervals: every(1),
     });
     const connections = Array.from({ length: 100 }, (_, index) => ({ id: `c${index}`, name: `c${index}`, dbType: index % 2 ? "mysql" : "postgres" }));
     // First admitted one at a time; restarted ones are admitted together.

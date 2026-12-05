@@ -1,12 +1,15 @@
 <script lang="ts">
   import type { Translate } from "../../i18n";
   import { errorKeys } from "../../monitor/errors";
-  import { formatDuration, formatMetric, formatNumber } from "../../monitor/format";
+  import { formatDuration, formatMetric, formatNumber, UNAVAILABLE } from "../../monitor/format";
+  import { isStale, type Intervals } from "../../monitor/schedule";
   import type { ServerEntry } from "../../server/manager";
 
-  let { t, entries, onopen, onstop }: {
+  let { t, entries, intervals, now, onopen, onstop }: {
     t: Translate;
     entries: ServerEntry[];
+    intervals: Intervals;
+    now: number;
     onopen: (id: string) => void;
     onstop: (id: string) => void;
   } = $props();
@@ -38,6 +41,12 @@
         <div><dt>{t("lockWaiting")}</dt><dd>{formatNumber(overview?.lockWaiting ?? null)}</dd></div>
         {#if spec}<div><dt>{t(spec.label)}</dt><dd>{formatMetric(entry.state.metrics?.[spec.label] ?? null, spec)}</dd></div>{/if}
       </dl>
+      {#if true}
+        {@const takenAt = entry.state.snapshot?.takenAt ?? null}
+        <div class="muted" class:problem={isStale(takenAt, intervals, now)}>
+          {takenAt === null ? UNAVAILABLE : t(isStale(takenAt, intervals, now) ? "staleSince" : "updatedAt", { time: new Date(takenAt).toLocaleTimeString() })}
+        </div>
+      {/if}
       <div class="toolbar">
         <button type="button" onclick={() => onopen(entry.connection.id)}>{t("details")}</button>
         <button type="button" onclick={() => onstop(entry.connection.id)}>{t("stopMonitoring")}</button>

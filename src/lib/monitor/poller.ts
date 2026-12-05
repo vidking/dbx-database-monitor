@@ -8,6 +8,10 @@ export type PauseReason = "user" | "manual" | "hidden" | "halted";
 export interface PollerOptions {
   intervalMs: number;
   maxBackoffMs?: number;
+  /** Fraction of the delay that varies at random, so servers do not run in step. */
+  jitter?: number;
+  /** A minimum pause demanded by this failure, whatever the interval. */
+  cooldown?: (error: unknown) => number;
 }
 
 export class Poller {
@@ -16,13 +20,15 @@ export class Poller {
   private readonly maxBackoffMs: number;
   private intervalMs: number;
   private failures = 0;
+  private holdMs = 0;
+  private holdUntil = 0;
   private running = false;
   private started = false;
   private disposed = false;
 
   constructor(
     private readonly task: () => Promise<void>,
-    options: PollerOptions,
+    private readonly options: PollerOptions,
   ) {
     this.intervalMs = options.intervalMs;
     this.maxBackoffMs = options.maxBackoffMs ?? 60_000;
@@ -30,6 +36,11 @@ export class Poller {
 
   get paused(): boolean {
     return this.reasons.size > 0;
+  }
+
+  /** A failure asked for a pause that has not passed yet. */
+  get coolingDown(): boolean {
+    return Date.now() < this.holdUntil;
   }
 
   pausedFor(reason: PauseReason): boolean {
@@ -49,7 +60,9 @@ export class Poller {
 
   resume(reason: PauseReason): void {
     if (!this.reasons.delete(reason) || this.paused) return;
-    if (this.started) void this.run();
+    if (!this.started) return;
+    if (this.coolingDown) this.schedule();
+    else void this.run();
   }
 
   /** Runs now unless a run is already in flight. Works while user-paused. */
@@ -75,8 +88,12 @@ export class Poller {
     try {
       await this.task();
       this.failures = 0;
-    } catch {
+      this.holdMs = 0;
+      this.holdUntil = 0;
+    } catch (error) {
       this.failures += 1;
+      this.holdMs = this.options.cooldown?.(error) ?? 0;
+      this.holdUntil = Date.now() + this.holdMs;
     } finally {
       this.running = false;
       this.schedule();
@@ -87,7 +104,9 @@ export class Poller {
     this.clear();
     if (!this.started || this.disposed || this.paused) return;
     const backoff = this.intervalMs * 2 ** Math.min(this.failures, 10);
-    const delay = this.failures === 0 ? this.intervalMs : Math.max(this.intervalMs, Math.min(backoff, this.maxBackoffMs));
+    const base = this.failures === 0 ? this.intervalMs : Math.max(this.intervalMs, Math.min(backoff, this.maxBackoffMs));
+    const spread = base * (this.options.jitter ?? 0) * (Math.random() * 2 - 1);
+    const delay = Math.max(base + spread, this.holdUntil - Date.now());
     this.timer = setTimeout(() => void this.run(), delay);
   }
 

@@ -7,6 +7,7 @@ import { MonitorController, type MonitorState } from "../src/lib/monitor/control
 import { classifyError, UnsupportedServerError } from "../src/lib/monitor/errors";
 import { redactSql } from "../src/lib/monitor/redact";
 import type { QueryRunner } from "../src/lib/monitor/types";
+import { every } from "./fixtures";
 
 describe("product detection", () => {
   it.each([
@@ -158,7 +159,7 @@ describe("MySQL adapter", () => {
     vi.useFakeTimers();
     const server = fakeServer();
     let state: MonitorState | undefined;
-    const controller = new MonitorController(mysqlAdapter, server.run, 1000, (next) => (state = next));
+    const controller = new MonitorController(mysqlAdapter, server.run, every(1), (next) => (state = next));
     const count = (needle: string) => server.seen.filter((sql) => sql.includes(needle)).length;
     controller.start();
     await vi.advanceTimersByTimeAsync(2000);
@@ -169,9 +170,12 @@ describe("MySQL adapter", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(count("information_schema.EVENTS")).toBe(1);
     expect(state?.extras.scheduler?.section.ok).toBe(true);
+    // Balanced: replication every 15 s, scheduled events every 60 s.
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(count("information_schema.EVENTS")).toBe(2);
+    expect(count("information_schema.EVENTS")).toBe(1);
     expect(count("SHOW REPLICA STATUS")).toBe(2);
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(count("information_schema.EVENTS")).toBe(2);
     controller.dispose();
     vi.useRealTimers();
   });
@@ -180,7 +184,7 @@ describe("MySQL adapter", () => {
     vi.useFakeTimers();
     const server = fakeServer({ version: "5.6.51" });
     let state: MonitorState | undefined;
-    const controller = new MonitorController(mysqlAdapter, server.run, 1000, (next) => (state = next));
+    const controller = new MonitorController(mysqlAdapter, server.run, every(1), (next) => (state = next));
     controller.start();
     await vi.advanceTimersByTimeAsync(60_000);
     // The identification statement and the version check.

@@ -65,3 +65,10 @@ export function errorCounters(adapter: MonitorAdapter, state: MonitorState): Err
     return { name, total, delta: spec ? (points.at(-1)?.values[spec.label] ?? null) : null };
   });
 }
+
+/** Nearest-rank percentile; null without samples. */
+export function percentile(samples: readonly number[], p: number): number | null {
+  if (samples.length === 0) return null;
+  const sorted = [...samples].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))]!;
+}

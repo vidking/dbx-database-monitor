@@ -36,6 +36,17 @@
   let detail = $state<string | null>(null);
   let notice = $state("");
 
+  const FAMILY_NAMES: Record<string, string> = {
+    mysql: "MySQL / MariaDB / Percona",
+    postgres: "PostgreSQL",
+    clickhouse: "ClickHouse",
+    sqlserver: "SQL Server",
+    oracle: "Oracle",
+    sqlite: "SQLite",
+    duckdb: "DuckDB",
+    snowflake: "Snowflake",
+  };
+
   // Names of different engine families are unrelated, so they are never mixed.
   let families = $derived([...new Set(entries.map((entry) => entry.adapter.dialect))].sort());
   let active = $derived(families.includes(family as never) ? family : (families[0] ?? ""));
@@ -110,7 +121,7 @@
   {#if families.length > 1}
     <label>{t("engineFamily")}
       <select value={active} onchange={(event) => (family = event.currentTarget.value)}>
-        {#each families as name}<option value={name}>{name === "mysql" ? "MySQL / MariaDB / Percona" : "PostgreSQL"}</option>{/each}
+        {#each families as name}<option value={name}>{FAMILY_NAMES[name] ?? name}</option>{/each}
       </select>
     </label>
   {/if}
@@ -122,6 +133,7 @@
   <button type="button" disabled={rows.length === 0} onclick={() => exportAs("json")}>{t("exportJson")}</button>
   {#if notice}<span class="muted" role="status">{notice}</span>{/if}
 </div>
+{#if columns.length > 1}<div class="muted note">{t("comparingServers", { count: columns.length })}</div>{/if}
 <div class="muted note">{t(kind === "variables" ? (members[0]?.adapter.notes?.variables ?? "variablesNote") : "cumulativeNote")}</div>
 {#each failures as failure}<p class="notice error">{t("serverError", failure)}</p>{/each}
 
@@ -129,12 +141,13 @@
   <div class="empty">{t("noComparable")}</div>
 {:else}
   <div class="table-wrap">
-    <table>
+    <!-- Fixed widths: with automatic layout long values push whole servers off screen. -->
+    <table style:min-width="{220 + columns.length * (kind === "status" ? 210 : 140)}px">
       <thead>
         <tr>
           <th>{t("name")}</th>
           {#each columns as column (column.connectionId)}
-            <th>{column.server}</th>
+            <th title={column.server}>{column.server}</th>
             {#if kind === "status"}<th>{t("sinceLast")}</th>{/if}
           {/each}
         </tr>
@@ -144,7 +157,7 @@
           <tr class:differs={kind === "variables" && columns.length > 1 && row.differs} class:selected={detail === row.name}>
             <td><button type="button" class="link" onclick={() => (detail = row.name)}>{row.name}</button></td>
             {#each row.cells as item, index (columns[index]!.connectionId)}
-              <td class="value mono">{shownValue(item)}</td>
+              <td class="value mono" title={shownValue(item)}>{shownValue(item)}</td>
               {#if kind === "status"}<td class="muted">{change(item)}</td>{/if}
             {/each}
           </tr>
@@ -182,7 +195,11 @@
   .note { font-size: 11px; }
   .notice { margin: 0; }
   .table-wrap { flex: 1; }
-  td.value { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+  table { table-layout: fixed; width: 100%; }
+  th, td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  th:first-child { width: 220px; }
+  th:first-child, td:first-child { position: sticky; left: 0; background: var(--dm-bg); }
+  th:first-child { z-index: 2; }
   tr.differs td { color: var(--dm-warn); }
   .link { height: auto; border: 0; background: none; padding: 0; color: inherit; }
   .detail { flex-shrink: 0; max-height: 40%; overflow: auto; }

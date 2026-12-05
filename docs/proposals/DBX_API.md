@@ -82,5 +82,32 @@ in-app dialog as `host.ai.generateText` does. PR
 [#6981](https://github.com/t8y2/dbx/pull/6981) moved file dialogs to the XDG
 portal; it does not cover this. No existing issue was found by searching.
 
+## 9. Cancel the statement when a data query times out (MySQL family)
+
+On PostgreSQL a `queryData` timeout cancels the statement. On MySQL, MariaDB and
+Percona Server it does not: a CPU-bound statement kept running 33–67 s after a
+2 s timeout ([measurements](../PERFORMANCE.md)). A plugin cannot cancel it and
+should not be able to. Proposal: cancel it in the host (`KILL QUERY` on a second
+connection, or `max_execution_time` / `max_statement_time` for the statement),
+and report in the error whether the statement is known to have stopped.
+
+## 10. Session statements around every plugin query
+
+On MySQL-family servers DBX sends `SET SESSION`, `SET autocommit`, `SET NAMES`
+and `USE` around each plugin query. With a monitor polling many servers this
+multiplies the statements each server logs and executes. Proposal: apply session
+settings once per pooled connection.
+
+## 11. Plugin Center grant list goes stale
+
+An open Plugin Center does not show grants added after it was opened, also after
+its refresh button; reopening it does. Someone revoking access may not see every
+grant. Proposal: reload grants on refresh and when they change.
+
+## 12. Language change reloads plugin views
+
+Changing the DBX language reloads the plugin iframe, losing its live state.
+Proposal: deliver the new locale as an event, as the theme change is delivered.
+
 Searches of upstream issues and pull requests were run on 2026-12-04 and were not
 exhaustive.

@@ -25,7 +25,7 @@
     <table>
       <thead>
         <tr>
-          {#each [t("channel"), t("source"), t("receiver"), t("applier"), t("lag"), t("lastError"), t("gtid")] as heading}<th>{heading}</th>{/each}
+          {#each [t("channel"), t("peer"), t("receiver"), t("applier"), t("lag"), t("lastError"), t("gtid")] as heading}<th>{heading}</th>{/each}
         </tr>
       </thead>
       <tbody>

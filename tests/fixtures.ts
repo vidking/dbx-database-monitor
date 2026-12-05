@@ -1,4 +1,8 @@
+import { PROFILES, type Intervals } from "../src/lib/monitor/schedule";
 import type { Overview, Session } from "../src/lib/monitor/types";
+
+/** The balanced profile with the process list every `seconds`. */
+export const every = (seconds: number): Intervals => ({ ...PROFILES.balanced, processes: seconds });
 
 export function session(overrides: Partial<Session> & { pid: Session["pid"] }): Session {
   return {

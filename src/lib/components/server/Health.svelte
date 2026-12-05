@@ -1,11 +1,15 @@
 <script lang="ts">
+  import type { DbxPlugin } from "../../host/dbx";
   import type { MessageKey, Translate } from "../../i18n";
   import { formatDuration, formatNumber, formatPercent, UNAVAILABLE } from "../../monitor/format";
-  import { errorCounters, indicators, type Indicator } from "../../monitor/health";
+  import { errorCounters, indicators, percentile, type Indicator } from "../../monitor/health";
+  import { toJson } from "../../server/export";
+  import { saveText } from "./save";
   import type { ServerEntry } from "../../server/manager";
 
-  let { t, entries, longQueryS, onopen }: {
+  let { t, plugin, entries, longQueryS, onopen }: {
     t: Translate;
+    plugin: DbxPlugin;
     entries: ServerEntry[];
     longQueryS: number;
     onopen: (id: string) => void;
@@ -31,9 +35,27 @@
 
   const seconds = (ms: number | null) => (ms === null ? UNAVAILABLE : formatDuration(ms / 1000));
   const hidden = (entry: ServerEntry) => Object.keys(entry.state.info?.unavailable ?? {});
+
+  let notice = $state("");
+
+  /** Timing and volume only: no statement text, rows or server addresses. */
+  async function exportDiagnostics() {
+    const header = ["server", "engine", "cycles", "failures", "timeouts", "statements", "rows", "bytes", "p50_ms", "p95_ms", "p99_ms", "interval_ms", "seconds"];
+    const data = entries.map(({ connection, adapter, state }) => {
+      const d = state.diagnostics;
+      return [connection.name, adapter.engine, d.cycles, d.failures, d.timeouts, d.statements, d.rows, d.bytes,
+        percentile(d.latencies, 50), percentile(d.latencies, 95), percentile(d.latencies, 99), d.lastIntervalMs,
+        d.startedAt === null ? null : Math.round((Date.now() - d.startedAt) / 1000)];
+    });
+    notice = await saveText(plugin, t, "database-monitor-diagnostics.json", "application/json", toJson(header, data));
+  }
 </script>
 
 <p class="muted note">{t("healthNote")}</p>
+<div class="toolbar">
+  <button type="button" onclick={exportDiagnostics}>{t("exportDiagnostics")}</button>
+  {#if notice}<span class="muted" role="status">{notice}</span>{/if}
+</div>
 <div class="cards">
   {#each entries as entry (entry.connection.id)}
     {@const errors = errorCounters(entry.adapter, entry.state)}
@@ -62,6 +84,9 @@
         <summary>{t("hDiagnostics")}</summary>
         <dl>
           <div><dt>{t("hLatency")}</dt><dd>{seconds(diagnostics.lastCycleMs)}</dd></div>
+          <div><dt>{t("hPercentiles")}</dt><dd>{[50, 95, 99].map((p) => seconds(percentile(diagnostics.latencies, p))).join(" / ")}</dd></div>
+          <div><dt>{t("hTimeouts")}</dt><dd>{formatNumber(diagnostics.timeouts)}</dd></div>
+          <div><dt>{t("hRows")}</dt><dd>{formatNumber(diagnostics.rows)}</dd></div>
           <div><dt>{t("hInterval")}</dt><dd>{seconds(diagnostics.lastIntervalMs)}</dd></div>
           <div><dt>{t("hCycles")}</dt><dd>{formatNumber(diagnostics.cycles)} / {formatNumber(diagnostics.failures)}</dd></div>
           <div><dt>{t("hStatements")}</dt><dd>{formatNumber(diagnostics.statements)}</dd></div>
