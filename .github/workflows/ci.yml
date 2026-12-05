@@ -47,7 +47,8 @@ jobs:
       - run: npm ci
       - run: docker compose -f lab/docker-compose.yml up -d --wait
       - run: lab/scenarios.sh 120 && sleep 1
-      - run: npm run test:lab
+      - run: docker compose -f lab/docker-compose.yml --profile replication up -d --wait
+      - run: LAB_REPLICA=1 npm run test:lab
 
   mysql-family:
     runs-on: ubuntu-latest

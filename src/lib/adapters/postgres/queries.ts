@@ -9,6 +9,39 @@ export const MONITOR_TAG = "/* dbx-database-monitor */";
 export const versionQuery = () => `${MONITOR_TAG}
 SELECT version() AS version`;
 
+export const DIGEST_ROWS = 50;
+
+/** Only used where the extension is already installed; it is never created. */
+export const statementsQuery = (versionNum: number) => {
+  // PostgreSQL 13 split planning from execution time.
+  const time = versionNum >= 130000 ? "exec_time" : "time";
+  return `${MONITOR_TAG}
+SELECT d.datname AS database_name, left(s.query, 2000) AS digest_text, s.calls AS calls,
+       s.total_${time} / 1000 AS total_s, s.mean_${time} / 1000 AS avg_s, s.rows AS rows_sent
+FROM pg_stat_statements s
+LEFT JOIN pg_catalog.pg_database d ON d.oid = s.dbid
+WHERE s.query NOT LIKE '%dbx-database-monitor%'
+ORDER BY s.total_${time} DESC
+LIMIT ${DIGEST_ROWS}`;
+};
+
+export const standbysQuery = () => `${MONITOR_TAG}
+SELECT application_name, pg_catalog.host(client_addr) AS client, state, sync_state,
+       EXTRACT(EPOCH FROM replay_lag) AS lag_s
+FROM pg_catalog.pg_stat_replication
+ORDER BY application_name, client_addr`;
+
+export const inactiveSlotsQuery = () => `${MONITOR_TAG}
+SELECT slot_name, slot_type FROM pg_catalog.pg_replication_slots WHERE NOT active ORDER BY slot_name`;
+
+/** Empty on a primary. Lag is zero when everything received has been replayed. */
+export const receiverQuery = () => `${MONITOR_TAG}
+SELECT r.status AS state, r.sender_host AS source, pg_catalog.pg_is_wal_replay_paused() AS paused,
+       CASE WHEN pg_catalog.pg_last_wal_receive_lsn() = pg_catalog.pg_last_wal_replay_lsn() THEN 0
+            ELSE EXTRACT(EPOCH FROM now() - pg_catalog.pg_last_xact_replay_timestamp()) END AS lag_s
+FROM (SELECT 1 WHERE pg_catalog.pg_is_in_recovery()) standby
+LEFT JOIN pg_catalog.pg_stat_wal_receiver r ON true`;
+
 export const settingsQuery = () => `${MONITOR_TAG}
 SELECT name, setting, unit, short_desc, boot_val, vartype, context
 FROM pg_catalog.pg_settings
@@ -34,7 +67,8 @@ SELECT current_setting('server_version_num') AS version_num,
        current_setting('server_version') AS version,
        current_database() AS database_name,
        current_user AS user_name,
-       pg_has_role(current_user, 'pg_read_all_stats', 'USAGE') AS can_read_all_stats`;
+       pg_has_role(current_user, 'pg_read_all_stats', 'USAGE') AS can_read_all_stats,
+       to_regclass('pg_stat_statements') IS NOT NULL AS has_statements`;
 }
 
 export function overviewQuery(): string {

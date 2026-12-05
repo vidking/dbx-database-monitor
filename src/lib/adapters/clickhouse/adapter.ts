@@ -127,6 +127,7 @@ const METRICS: MetricSpec[] = [
 export const clickhouseAdapter: MonitorAdapter = {
   engine: "clickhouse",
   dialect: "clickhouse",
+  errorCounters: ["events.FailedQuery"],
   metrics: METRICS,
   omitTabs: ["sessions", "transactions", "locks", "waits"],
   notes: { analytics: "analyticsNoteClickhouse", variables: "variablesNoteSession" },

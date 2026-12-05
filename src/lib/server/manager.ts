@@ -5,7 +5,7 @@
  */
 import { createRunner } from "../adapters/registry";
 import type { HostConnection, QueryDataRequest, QueryDataResult } from "../host/dbx";
-import { MonitorController, type MonitorState } from "../monitor/controller";
+import { MonitorController, NO_DIAGNOSTICS, type MonitorState } from "../monitor/controller";
 import { classifyError, errorMessage } from "../monitor/errors";
 import { Cancelled, Limiter } from "../monitor/limiter";
 import type { ExtraId, MonitorAdapter } from "../monitor/types";
@@ -28,7 +28,7 @@ export interface ManagerOptions {
   intervalMs: number;
 }
 
-const EMPTY: MonitorState = { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false, slow: false };
+const EMPTY: MonitorState = { diagnostics: NO_DIAGNOSTICS, info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false, slow: false };
 /** State changes arriving together are rendered once. */
 const NOTIFY_MS = 80;
 

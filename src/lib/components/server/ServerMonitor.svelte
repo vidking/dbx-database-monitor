@@ -13,6 +13,7 @@
   import Timeline from "../Timeline.svelte";
   import Comparison from "./Comparison.svelte";
   import ConnectionExplorer from "./ConnectionExplorer.svelte";
+  import Health from "./Health.svelte";
   import ProcessList from "./ProcessList.svelte";
   import ServerCards from "./ServerCards.svelte";
 
@@ -27,10 +28,11 @@
     onrefreshlist: () => void;
   } = $props();
 
-  type View = "processes" | "servers" | "variables" | "status" | "timeline" | "detail";
+  type View = "processes" | "servers" | "health" | "variables" | "status" | "timeline" | "detail";
   const views: [View, MessageKey][] = [
     ["processes", "viewProcesses"],
     ["servers", "viewServers"],
+    ["health", "viewHealth"],
     ["variables", "tabVariables"],
     ["status", "tabStatus"],
     ["timeline", "tabTimeline"],
@@ -246,6 +248,8 @@
           <ProcessList {t} {plugin} {entries} {prefs} onprefs={savePrefs} bind:pins bind:revealSql bind:longQueryS />
         {:else if view === "servers"}
           <ServerCards {t} {entries} onopen={open} onstop={stop} />
+        {:else if view === "health"}
+          <Health {t} {entries} {longQueryS} onopen={open} />
         {:else if view === "variables" || view === "status"}
           {#key view}<Comparison {t} {plugin} {entries} kind={view} bind:revealSql />{/key}
         {:else if view === "timeline"}

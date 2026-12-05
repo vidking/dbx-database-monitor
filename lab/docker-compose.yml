@@ -8,12 +8,34 @@ services:
       POSTGRES_USER: lab_admin
       POSTGRES_PASSWORD: lab_only_password
       POSTGRES_DB: lab
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
     ports:
       - "127.0.0.1:${LAB_PORT:-55432}:5432"
     volumes:
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./replication-hba.sh:/docker-entrypoint-initdb.d/replication-hba.sh:ro
     tmpfs:
       - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lab_admin", "-d", "lab"]
+      interval: 1s
+      retries: 60
+  # A streaming standby: docker compose --profile replication up -d --wait
+  replica:
+    image: postgres:${PG_VERSION:-17}-alpine
+    profiles: [replication]
+    user: postgres
+    environment:
+      PGPASSWORD: lab_only_password
+    command:
+      - sh
+      - -c
+      - pg_basebackup -h postgres -U lab_admin -D /tmp/standby -R && chmod 700 /tmp/standby && exec postgres -D /tmp/standby
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LAB_REPLICA_PORT:-55433}:5432"
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lab_admin", "-d", "lab"]
       interval: 1s

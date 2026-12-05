@@ -10,17 +10,17 @@ import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { postgresAdapter } from "../src/lib/adapters/postgres/adapter";
 import { buildBlockingTree } from "../src/lib/monitor/blocking";
-import type { QueryRunner } from "../src/lib/monitor/types";
+import type { QueryRunner, Replication } from "../src/lib/monitor/types";
 
-function runnerFor(user: string): QueryRunner {
+function runnerFor(user: string, service = "postgres"): QueryRunner {
   return async (sql) => {
     // default_transaction_read_only makes any accidental write fail loudly.
     const output = execFileSync(
       "docker",
       [
-        "compose", "-f", "lab/docker-compose.yml", "exec", "-T",
+        "compose", "-f", "lab/docker-compose.yml", "--profile", "replication", "exec", "-T",
         "-e", "PGOPTIONS=-c default_transaction_read_only=on",
-        "postgres", "psql", "-U", user, "-d", "lab", "-X", "-At", "-v", "ON_ERROR_STOP=1",
+        service, "psql", "-U", user, "-d", "lab", "-X", "-At", "-v", "ON_ERROR_STOP=1",
         "-c", `SELECT coalesce(json_agg(q), '[]'::json) FROM (${sql}\n) q`,
       ],
       { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
@@ -49,6 +49,21 @@ describe.runIf(import.meta.env.MODE === "lab")("PostgreSQL lab", () => {
     const root = buildBlockingTree(snapshot.sessions.data).find((node) => node.session?.application === "lab_blocker");
     expect(root?.blocked[0]?.session?.application).toBe("lab_waiter");
     expect(root?.blocked[0]?.blocked[0]?.session?.application).toBe("lab_second_waiter");
+  }, 30_000);
+
+  it("reads statement shapes and a streaming standby from both ends", async () => {
+    const run = runnerFor("lab_monitor");
+    const info = await postgresAdapter.detect(run);
+    expect(info.unavailable.analytics).toBeUndefined();
+    const analytics = await postgresAdapter.extras.analytics!.collect(run, info);
+    expect(analytics.data.length).toBeGreaterThan(0);
+    const primary = await postgresAdapter.extras.replication!.collect(run, info);
+    if (!process.env.LAB_REPLICA) return expect(primary.data).toMatchObject({ role: "none" });
+    expect(primary.data).toMatchObject({ role: "source", replicas: 1 });
+    expect((primary.data as Replication).channels[0]).toMatchObject({ receiverRunning: true });
+    const standby = await postgresAdapter.extras.replication!.collect(runnerFor("lab_monitor", "replica"), info);
+    expect(standby.data).toMatchObject({ role: "replica" });
+    expect((standby.data as Replication).channels[0]).toMatchObject({ receiverRunning: true, applierRunning: true });
   }, 30_000);
 
   it("reads settings and status", async () => {

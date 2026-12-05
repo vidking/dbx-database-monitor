@@ -15,7 +15,7 @@ const tagged = (sql: string) => `${MONITOR_TAG}\n${sql}`;
 const quoted = (names: string[]) => names.map((name) => `'${name}'`).join(", ");
 
 export const STATUS_NAMES = [
-  "Uptime", "Threads_connected", "Threads_running", "Max_used_connections", "Connections", "Aborted_connects",
+  "Uptime", "Threads_connected", "Threads_running", "Max_used_connections", "Connections", "Aborted_connects", "Aborted_clients",
   "Questions", "Com_commit", "Com_rollback", "Slow_queries", "Bytes_received", "Bytes_sent",
   "Created_tmp_disk_tables",
   "Innodb_buffer_pool_read_requests", "Innodb_buffer_pool_reads",

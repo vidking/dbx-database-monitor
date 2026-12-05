@@ -264,6 +264,8 @@ export interface MonitorAdapter {
   readonly minIntervalMs?: number;
   /** Shown while a server of this engine is monitored. */
   readonly warning?: MessageKey;
+  /** Overview values that count failures since the server started, by raw key. */
+  readonly errorCounters?: readonly string[];
   readonly metrics: MetricSpec[];
   readonly extras: { [K in ExtraId]?: ExtraCollector<K> };
   detect(run: QueryRunner): Promise<ServerInfo>;

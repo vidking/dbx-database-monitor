@@ -32,6 +32,10 @@ for (const dataLocks of [false, true]) {
   files[`mysql-lockList-${dataLocks}`] = mysql.lockListQuery(dataLocks);
 }
 files.settings = postgres.settingsQuery();
+for (const version of [120000, 130000]) files[`statements-${version}`] = postgres.statementsQuery(version);
+files.standbys = postgres.standbysQuery();
+files.slots = postgres.inactiveSlotsQuery();
+files.receiver = postgres.receiverQuery();
 files.pgStatus = postgres.statusQuery();
 files["mysql-allStatus"] = mysql.allStatusQuery();
 files["mysql-allVariables"] = mysql.allVariablesQuery();

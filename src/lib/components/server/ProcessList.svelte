@@ -70,7 +70,7 @@
   function text(row: ProcessRow, column: ColumnId): string {
     if (column === "query") return sqlOf(row);
     const value = cell(row, column);
-    if (column === "duration") return formatDuration(value as number | null);
+    if (column === "duration" || column === "cpu") return formatDuration(value as number | null);
     return value === null ? (column === "blockedBy" ? "" : UNAVAILABLE) : String(value);
   }
 

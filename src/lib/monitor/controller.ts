@@ -16,7 +16,24 @@ export const HISTORY_LIMIT = 120;
 export const SLOW_CYCLE_MS = 10_000;
 export const SESSION_SERIES = ["active", "connections", "lockWaiting"] as const;
 
+/** What monitoring this connection has cost and how it has gone. */
+export interface Diagnostics {
+  startedAt: number | null;
+  cycles: number;
+  failures: number;
+  /** Statements sent through DBX, including the ones that failed. */
+  statements: number;
+  /** Duration of the last finished cycle. */
+  lastCycleMs: number | null;
+  lastSuccessAt: number | null;
+  /** Time between the last two good samples: the polling rate actually reached. */
+  lastIntervalMs: number | null;
+}
+
+export const NO_DIAGNOSTICS: Diagnostics = { startedAt: null, cycles: 0, failures: 0, statements: 0, lastCycleMs: null, lastSuccessAt: null, lastIntervalMs: null };
+
 export interface MonitorState {
+  diagnostics: Diagnostics;
   info: ServerInfo | null;
   snapshot: Snapshot | null;
   metrics: Metrics | null;
@@ -32,7 +49,7 @@ export interface MonitorState {
   slow: boolean;
 }
 
-const EMPTY: MonitorState = { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false, slow: false };
+const EMPTY: MonitorState = { diagnostics: NO_DIAGNOSTICS, info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false, slow: false };
 
 /**
  * Owns the sampling lifecycle of one connection. Switching connections means
@@ -133,7 +150,26 @@ export class MonitorController {
   private async cycle(): Promise<void> {
     this.publish({ sampling: true });
     // A disposed controller must not issue further statements mid-cycle.
-    const run: QueryRunner = (sql, maxRows) => (this.disposed ? Promise.reject(new Error("Monitor disposed")) : this.run(sql, maxRows));
+    let statements = 0;
+    const run: QueryRunner = (sql, maxRows) => {
+      if (this.disposed) return Promise.reject(new Error("Monitor disposed"));
+      statements += 1;
+      return this.run(sql, maxRows);
+    };
+    const began = Date.now();
+    const diagnose = (failed: boolean): Diagnostics => {
+      const before = this.state.diagnostics;
+      const now = Date.now();
+      return {
+        startedAt: before.startedAt ?? began,
+        cycles: before.cycles + 1,
+        failures: before.failures + (failed ? 1 : 0),
+        statements: before.statements + statements,
+        lastCycleMs: now - began,
+        lastSuccessAt: failed ? before.lastSuccessAt : now,
+        lastIntervalMs: failed || before.lastSuccessAt === null ? (failed ? before.lastIntervalMs : null) : now - before.lastSuccessAt,
+      };
+    };
     const slow = setTimeout(() => this.publish({ slow: true }), SLOW_CYCLE_MS);
     try {
       if (!this.refined || this.redetect) {
@@ -147,7 +183,7 @@ export class MonitorController {
       const snapshot = await this.current.sample(run, info, { includeLocks: this.includeLocks });
       this.accept(snapshot);
       await this.collectExtras(run, info);
-      this.publish({ sampling: false, slow: false });
+      this.publish({ sampling: false, slow: false, diagnostics: diagnose(false) });
     } catch (error) {
       const kind = classifyError(error);
       // Rates across an outage would be misleading.
@@ -160,7 +196,7 @@ export class MonitorController {
       const events = outage ? this.record(this.tracker.lost(Date.now())) : this.state.events;
       // Access that was refused or revoked takes the data read with it.
       const forget: Partial<MonitorState> = kind === "denied" ? { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [] } : {};
-      this.publish({ sampling: false, slow: false, error: { kind, message: errorMessage(error) }, events, ...forget });
+      this.publish({ sampling: false, slow: false, error: { kind, message: errorMessage(error) }, events, diagnostics: diagnose(true), ...forget });
       if (kind === "denied" || kind === "unsupported") this.poller.pause("halted");
       throw error;
     } finally {

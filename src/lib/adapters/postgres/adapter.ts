@@ -1,9 +1,10 @@
 import { list, section, UnsupportedServerError } from "../../monitor/errors";
-import type { Lock, MetricSpec, MonitorAdapter, Overview, QueryRunner, ServerInfo, Session, Snapshot } from "../../monitor/types";
+import type { Lock, MetricSpec, MonitorAdapter, Overview, QueryRunner, Replication, ReplicationChannel, ServerInfo, Session, Snapshot } from "../../monitor/types";
 import { toBool, toNumber, toText } from "../../monitor/value";
 import { cockroachAdapter } from "../cockroach/adapter";
-import { capabilitiesQuery, locksQuery, MIN_SERVER_VERSION, MONITOR_TAG, overviewQuery, sessionsQuery, settingsQuery, STATUS_COUNTERS, statusQuery, versionQuery } from "./queries";
+import { capabilitiesQuery, locksQuery, MIN_SERVER_VERSION, MONITOR_TAG, overviewQuery, sessionsQuery, settingsQuery, STATUS_COUNTERS, statusQuery, versionQuery, DIGEST_ROWS, inactiveSlotsQuery, receiverQuery, standbysQuery, statementsQuery } from "./queries";
 import { statusItem, variable } from "../../monitor/catalog";
+import { redactSql } from "../../monitor/redact";
 
 export const MAX_SESSION_ROWS = 1000;
 export const MAX_LOCK_ROWS = 1000;
@@ -22,7 +23,7 @@ export function parseServerInfo(row: Row | undefined): ServerInfo {
     user: toText(row.user_name) ?? "",
     canReadAllStats: toBool(row.can_read_all_stats) === true,
     vendor: "PostgreSQL",
-    unavailable: {},
+    unavailable: toBool(row.has_statements) === true ? {} : { analytics: "featureUnavailable" },
     features: {},
   };
 }
@@ -105,6 +106,67 @@ export function parseLock(row: Row): Lock {
   };
 }
 
+export const parseStatement = (row: Row) => {
+  const text = toText(row.digest_text);
+  return {
+    schema: toText(row.database_name),
+    // Constants are already replaced, except in utility statements.
+    text: text === null ? null : redactSql(text, "postgres"),
+    calls: toNumber(row.calls),
+    totalS: toNumber(row.total_s),
+    avgS: toNumber(row.avg_s),
+    rowsExamined: null,
+    rowsSent: toNumber(row.rows_sent),
+    tmpTables: null,
+    tmpDiskTables: null,
+    fullScans: null,
+    noIndexUsed: null,
+    lastSeen: null,
+  };
+};
+
+export function parseReplication(standbys: Row[], receiver: Row[], slots: Row[]): Replication {
+  const channels: ReplicationChannel[] = standbys.map((row) => ({
+    name: toText(row.application_name) || toText(row.client) || "standby",
+    source: toText(row.client),
+    receiverRunning: toText(row.state) === null ? null : toText(row.state) === "streaming",
+    receiverState: [toText(row.state), toText(row.sync_state)].filter(Boolean).join(", ") || null,
+    applierRunning: null,
+    lagS: toNumber(row.lag_s),
+    lastError: null,
+    gtid: null,
+  }));
+  for (const row of receiver) {
+    const paused = toBool(row.paused);
+    channels.push({
+      name: "wal receiver",
+      source: toText(row.source),
+      receiverRunning: toText(row.state) === "streaming",
+      receiverState: toText(row.state),
+      applierRunning: paused === null ? null : !paused,
+      lagS: toNumber(row.lag_s),
+      lastError: null,
+      gtid: null,
+    });
+  }
+  // A slot nobody reads from holds back WAL.
+  for (const row of slots) {
+    channels.push({
+      name: `slot ${toText(row.slot_name)}`,
+      source: toText(row.slot_type),
+      receiverRunning: false,
+      receiverState: "inactive",
+      applierRunning: null,
+      lagS: null,
+      lastError: null,
+      gtid: null,
+    });
+  }
+  const downstream = standbys.length + slots.length > 0;
+  const role = receiver.length ? (downstream ? "both" : "replica") : downstream ? "source" : "none";
+  return { role, channels, replicas: standbys.length, cluster: null };
+}
+
 export const VARIABLE_ROWS = 2000;
 
 export const parseSetting = (row: Row) => {
@@ -144,8 +206,24 @@ const METRICS: MetricSpec[] = [
 export const postgresAdapter: MonitorAdapter = {
   engine: "postgres",
   dialect: "postgres",
+  errorCounters: ["rollbacks", "deadlocks"],
   metrics: METRICS,
   extras: {
+    analytics: {
+      intervalMs: 30_000,
+      background: false,
+      collect: async (run, info) => list(await run(statementsQuery(info.versionNum), DIGEST_ROWS), parseStatement),
+    },
+    replication: {
+      intervalMs: 15_000,
+      background: true,
+      collect: async (run) => {
+        const standbys = await run(standbysQuery(), 100);
+        const receiver = await run(receiverQuery(), 1);
+        const slots = await run(inactiveSlotsQuery(), 100);
+        return { data: parseReplication(standbys.rows, receiver.rows, slots.rows), truncated: standbys.truncated || slots.truncated };
+      },
+    },
     variables: {
       intervalMs: 300_000,
       background: false,

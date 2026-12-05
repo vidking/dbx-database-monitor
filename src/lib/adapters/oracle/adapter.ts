@@ -147,6 +147,7 @@ const METRICS: MetricSpec[] = [
 export const oracleAdapter: MonitorAdapter = {
   engine: "oracle",
   dialect: "oracle",
+  errorCounters: ["deadlocks"],
   metrics: METRICS,
   notes: { analytics: "analyticsNoteOracle" },
   grantHints: { analytics: "grantOracle", replication: "grantOracle", status: "grantOracle", variables: "grantOracle", lockList: "grantOracle" },

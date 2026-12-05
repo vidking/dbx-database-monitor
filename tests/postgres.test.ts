@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseOverview, parseServerInfo, parseSession, postgresAdapter } from "../src/lib/adapters/postgres/adapter";
+import { parseOverview, parseServerInfo, parseSession, postgresAdapter, parseReplication, parseStatement } from "../src/lib/adapters/postgres/adapter";
 import { locksQuery, MONITOR_TAG, sessionsQuery } from "../src/lib/adapters/postgres/queries";
 import { createRunner } from "../src/lib/adapters/registry";
 import { MonitorController, type MonitorState } from "../src/lib/monitor/controller";
@@ -12,6 +12,7 @@ const overviewRow = { max_connections: "100", client_connections: 3, active: 1, 
 function fakeRunner(fail: Partial<Record<"sessions" | "locks", string>> = {}): QueryRunner {
   return async (sql) => {
     if (sql.includes("pg_has_role")) return { rows: [infoRow], truncated: false };
+    if (/pg_stat_replication|pg_stat_wal_receiver|pg_replication_slots/.test(sql)) return { rows: [], truncated: false };
     if (sql.includes("pg_locks")) {
       if (fail.locks) throw new Error(fail.locks);
       return { rows: [], truncated: false };
@@ -121,5 +122,18 @@ describe("monitor controller", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onState).toHaveBeenCalledTimes(published);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PostgreSQL replication and statements", () => {
+  it("tells the roles apart and flags a slot nobody reads", () => {
+    expect(parseReplication([], [], []).role).toBe("none");
+    expect(parseReplication([{ state: "streaming", lag_s: null }], [], [])).toMatchObject({ role: "source", replicas: 1 });
+    expect(parseReplication([], [{ state: null, paused: true }], []).channels[0]).toMatchObject({ receiverRunning: false, applierRunning: false });
+    expect(parseReplication([], [], [{ slot_name: "s" }]).channels[0]).toMatchObject({ name: "slot s", receiverRunning: false });
+  });
+
+  it("masks constants left in utility statements", () => {
+    expect(parseStatement({ digest_text: "SET application_name = 'secret'" }).text).not.toContain("secret");
   });
 });
