@@ -1,6 +1,6 @@
 import type { Overview, Session } from "../src/lib/monitor/types";
 
-export function session(overrides: Partial<Session> & { pid: number }): Session {
+export function session(overrides: Partial<Session> & { pid: Session["pid"] }): Session {
   return {
     leaderPid: null,
     database: "app",

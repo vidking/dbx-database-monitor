@@ -47,7 +47,7 @@
     ...optional("scheduler" in adapter.extras, "scheduler", "tabScheduler"),
     ...optional("replication" in adapter.extras, "replication", "tabReplication"),
     ["timeline", "tabTimeline"],
-  ]);
+  ].filter(([id]) => !(adapter.omitTabs as readonly string[] | undefined)?.includes(id as string)) as [Tab, MessageKey][]);
 
   let tab = $state<Tab>("overview");
 

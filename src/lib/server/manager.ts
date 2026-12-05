@@ -136,6 +136,7 @@ export class ServerMonitorManager {
     );
     const controller = new MonitorController(adapter, run, this.intervalMs, (state) => {
       entry.state = state;
+      entry.adapter = controller.adapter;
       this.notify();
     });
     entry = { connection, adapter, controller, state: EMPTY, admitting: true };

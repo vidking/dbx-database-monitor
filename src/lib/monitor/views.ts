@@ -1,3 +1,4 @@
+import { compareIds } from "./ids";
 import type { Session } from "./types";
 
 export type SessionView = "sessions" | "queries" | "transactions" | "processes";
@@ -80,9 +81,9 @@ export function selectSessions(sessions: Session[], filter: SessionFilter): Sess
       const left = sortValue(a, filter.sortKey);
       const right = sortValue(b, filter.sortKey);
       // Unavailable values stay at the bottom in both directions.
-      if (left === null || right === null) return left === right ? a.pid - b.pid : left === null ? 1 : -1;
+      if (left === null || right === null) return left === right ? compareIds(a.pid, b.pid) : left === null ? 1 : -1;
       const order = typeof left === "number" && typeof right === "number" ? left - right : String(left).localeCompare(String(right));
-      return order === 0 ? a.pid - b.pid : order * direction;
+      return order === 0 ? compareIds(a.pid, b.pid) : order * direction;
     });
 }
 

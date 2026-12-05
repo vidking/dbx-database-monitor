@@ -250,7 +250,7 @@
               {#each entries as entry (entry.connection.id)}<option value={entry.connection.id}>{entry.connection.name}</option>{/each}
             </select>
           </label>
-          {#key detail.controller}
+          {#key `${detail.connection.id}:${detail.adapter.engine}`}
             <MonitorView {t} {plugin} adapter={detail.adapter} monitor={detail.state} controller={detail.controller} compact={surface === "dock"} bind:revealSql bind:longQueryS />
           {/key}
         {/if}

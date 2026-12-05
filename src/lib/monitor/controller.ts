@@ -51,13 +51,22 @@ export class MonitorController {
   private readonly tracker = new EventTracker();
   private disposed = false;
 
+  private refined = false;
+  private current: MonitorAdapter;
+
   constructor(
-    private readonly adapter: MonitorAdapter,
+    private readonly base: MonitorAdapter,
     private readonly run: QueryRunner,
     intervalMs: number,
     private readonly onState: (state: MonitorState) => void,
   ) {
+    this.current = base;
     this.poller = new Poller(() => this.cycle(), { intervalMs });
+  }
+
+  /** The adapter in use, which may be more specific than the initial one. */
+  get adapter(): MonitorAdapter {
+    return this.current;
   }
 
   start(): void {
@@ -106,8 +115,8 @@ export class MonitorController {
 
   /** One scheduled event's source, on explicit request. */
   eventDefinition(schema: string, name: string): Promise<string | null> {
-    if (this.disposed || !this.adapter.eventDefinition) return Promise.resolve(null);
-    return this.adapter.eventDefinition(this.run, schema, name);
+    if (this.disposed || !this.current.eventDefinition) return Promise.resolve(null);
+    return this.current.eventDefinition(this.run, schema, name);
   }
 
   dispose(): void {
@@ -127,10 +136,15 @@ export class MonitorController {
     const run: QueryRunner = (sql, maxRows) => (this.disposed ? Promise.reject(new Error("Monitor disposed")) : this.run(sql, maxRows));
     const slow = setTimeout(() => this.publish({ slow: true }), SLOW_CYCLE_MS);
     try {
-      const info = this.state.info && !this.redetect ? this.state.info : await this.adapter.detect(run);
+      if (!this.refined || this.redetect) {
+        // Only awaited when there is something to ask the server.
+        if (this.base.refine) this.current = await this.base.refine(run);
+        this.refined = true;
+      }
+      const info = this.state.info && !this.redetect ? this.state.info : await this.current.detect(run);
       this.redetect = false;
       this.publish({ info });
-      const snapshot = await this.adapter.sample(run, info, { includeLocks: this.includeLocks });
+      const snapshot = await this.current.sample(run, info, { includeLocks: this.includeLocks });
       this.accept(snapshot);
       await this.collectExtras(run, info);
       this.publish({ sampling: false, slow: false });
@@ -159,7 +173,7 @@ export class MonitorController {
     const overview = snapshot.overview.ok ? snapshot.overview.data : null;
     if (overview) {
       const sample = { takenAt: snapshot.takenAt, values: overview.values, uptimeS: overview.uptimeS };
-      metrics = computeMetrics(this.previous, sample, this.adapter.metrics);
+      metrics = computeMetrics(this.previous, sample, this.current.metrics);
       this.previous = sample;
     } else {
       this.previous = null;
@@ -181,7 +195,7 @@ export class MonitorController {
   private async collectExtras(run: QueryRunner, info: ServerInfo): Promise<void> {
     const force = this.forceExtra;
     this.forceExtra = false;
-    for (const [id, collector] of Object.entries(this.adapter.extras) as [ExtraId, ExtraCollector<ExtraId>][]) {
+    for (const [id, collector] of Object.entries(this.current.extras) as [ExtraId, ExtraCollector<ExtraId>][]) {
       const active = id === this.activeExtra;
       if (info.unavailable[id] || (!active && !collector.background)) continue;
       const last = this.state.extras[id];

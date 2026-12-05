@@ -5,7 +5,10 @@
 import type { MessageKey } from "../i18n";
 
 /** SQL lexical family, used to mask literals correctly. */
-export type Dialect = "postgres" | "mysql";
+export type Dialect = "postgres" | "mysql" | "clickhouse" | "sqlserver" | "oracle" | "sqlite" | "duckdb";
+
+/** Process, thread or query identifier as the server names it. */
+export type SessionId = number | string;
 
 export type ExtraId = "analytics" | "scheduler" | "replication" | "variables" | "status";
 
@@ -74,7 +77,7 @@ export interface TransactionDetail {
 }
 
 export interface Session {
-  pid: number;
+  pid: SessionId;
   leaderPid: number | null;
   database: string | null;
   user: string | null;
@@ -91,8 +94,10 @@ export interface Session {
   query: string | null;
   queryTruncated: boolean;
   restricted: boolean;
-  /** PIDs blocking this session. 0 stands for a prepared transaction. */
-  blockedBy: number[];
+  /** Ids blocking this session. 0 stands for a prepared transaction. */
+  blockedBy: SessionId[];
+  /** CPU time of the running statement or session, only where the server reports it. */
+  cpuS?: number | null;
   /** True for statements issued by Database Monitor itself. */
   isMonitor: boolean;
   /** Protocol command, for engines that report one. */
@@ -101,7 +106,7 @@ export interface Session {
 }
 
 export interface Lock {
-  pid: number | null;
+  pid: SessionId | null;
   lockType: string;
   mode: string;
   granted: boolean;
@@ -240,6 +245,13 @@ export type ExtraCollector<K extends ExtraId> = {
 export interface MonitorAdapter {
   readonly engine: string;
   readonly dialect: Dialect;
+  /** Detail tabs that make no sense for this engine. */
+  readonly omitTabs?: readonly ("sessions" | "transactions" | "locks" | "waits")[];
+  /**
+   * Hands over to a more specific adapter once the server has identified
+   * itself, for products that share a DBX connection type.
+   */
+  refine?(run: QueryRunner): Promise<MonitorAdapter>;
   readonly metrics: MetricSpec[];
   readonly extras: { [K in ExtraId]?: ExtraCollector<K> };
   detect(run: QueryRunner): Promise<ServerInfo>;

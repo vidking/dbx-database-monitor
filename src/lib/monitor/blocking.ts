@@ -1,7 +1,8 @@
-import type { Session } from "./types";
+import { compareIds } from "./ids";
+import type { Session, SessionId } from "./types";
 
 export interface BlockingNode {
-  pid: number;
+  pid: SessionId;
   /** Null for prepared transactions (pid 0) and sessions missing from the sample. */
   session: Session | null;
   blocked: BlockingNode[];
@@ -15,15 +16,15 @@ export interface BlockingNode {
  */
 export function buildBlockingTree(sessions: Session[]): BlockingNode[] {
   const byPid = new Map(sessions.map((session) => [session.pid, session]));
-  const children = new Map<number, number[]>();
+  const children = new Map<SessionId, SessionId[]>();
   for (const session of sessions) {
     for (const blocker of new Set(session.blockedBy)) {
       children.set(blocker, [...(children.get(blocker) ?? []), session.pid]);
     }
   }
 
-  const visited = new Set<number>();
-  const build = (pid: number, ancestors: Set<number>): BlockingNode => {
+  const visited = new Set<SessionId>();
+  const build = (pid: SessionId, ancestors: Set<SessionId>): BlockingNode => {
     visited.add(pid);
     const session = byPid.get(pid) ?? null;
     if (ancestors.has(pid)) return { pid, session, blocked: [], cycle: true };
@@ -31,7 +32,7 @@ export function buildBlockingTree(sessions: Session[]): BlockingNode[] {
     return { pid, session, cycle: false, blocked: (children.get(pid) ?? []).map((child) => build(child, path)) };
   };
 
-  const blockers = [...children.keys()].sort((a, b) => a - b);
+  const blockers = [...children.keys()].sort(compareIds);
   const roots = blockers.filter((pid) => (byPid.get(pid)?.blockedBy.length ?? 0) === 0).map((pid) => build(pid, new Set()));
   // Whatever is left only participates in cycles.
   for (const pid of blockers) {

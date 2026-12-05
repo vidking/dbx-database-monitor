@@ -1,3 +1,4 @@
+import { compareIds } from "../monitor/ids";
 /** The consolidated process list of every monitored server. */
 import type { Session } from "../monitor/types";
 import { durationOf } from "../monitor/views";
@@ -74,7 +75,7 @@ export function cell(row: ProcessRow, column: ColumnId): string | number | null 
       return row.server;
     case "engine":
       return row.engine;
-    // Neither family exposes a session id distinct from the process or thread id.
+    // No supported engine adds a session id distinct from this one.
     case "pid":
     case "session":
       return s.pid;
@@ -95,9 +96,8 @@ export function cell(row: ProcessRow, column: ColumnId): string | number | null 
       return s.state;
     case "wait":
       return s.waitEvent ? `${s.waitEventType}: ${s.waitEvent}` : null;
-    // Not offered by any supported server without extra instrumentation.
     case "cpu":
-      return null;
+      return s.cpuS ?? null;
     case "blockedBy":
       return s.blockedBy.length ? s.blockedBy.join(", ") : null;
     case "transaction":
@@ -128,7 +128,7 @@ export function selectProcesses(rows: ProcessRow[], filter: ProcessFilter, sort:
   const needle = filter.search.trim().toLowerCase();
   const equals = (row: ProcessRow, column: ColumnId, wanted: string) => wanted === "" || String(cell(row, column) ?? "") === wanted;
   const direction = sort.descending ? -1 : 1;
-  const tie = (a: ProcessRow, b: ProcessRow) => a.server.localeCompare(b.server) || a.session.pid - b.session.pid;
+  const tie = (a: ProcessRow, b: ProcessRow) => a.server.localeCompare(b.server) || compareIds(a.session.pid, b.session.pid);
   return rows
     .filter(
       (row) =>

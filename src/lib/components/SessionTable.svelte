@@ -33,7 +33,7 @@
   // svelte-ignore state_referenced_locally
   let descending = $state(view !== "processes");
   let idleTxS = $state(60);
-  let selectedPid = $state<number | null>(null);
+  let selectedPid = $state<Session["pid"] | null>(null);
 
   let rows = $derived(selectSessions(sessions, { view, search, showMonitor, sortKey, descending }));
   let selected = $derived(sessions.find((session) => session.pid === selectedPid) ?? null);

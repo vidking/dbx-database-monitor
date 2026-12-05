@@ -35,7 +35,50 @@ const PATTERNS: Record<Dialect, RegExp> = {
     ].join("|"),
     "g",
   ),
+  clickhouse: new RegExp(
+    [
+      String.raw`(?<comment>(?:--|#[ !])[^\n]*|${BLOCK_COMMENT})`,
+      String.raw`(?<string>'(?:\\[\s\S]|''|[^'\\])*(?:'|\\?$))`,
+      String.raw`(?<identifier>"(?:\\[\s\S]|""|[^"\\])*(?:"|$)|\x60(?:\\[\s\S]|\x60\x60|[^\x60\\])*(?:\x60|$)|${WORD})`,
+      // Heredoc strings.
+      String.raw`(?<dollar>\$(?<tag>[A-Za-z_]\w*|)\$[\s\S]*?(?:\$\k<tag>\$|$))`,
+      NUMBER,
+    ].join("|"),
+    "g",
+  ),
+  sqlserver: new RegExp(
+    [
+      String.raw`(?<comment>--[^\n]*|${BLOCK_COMMENT})`,
+      String.raw`(?<string>(?:(?<![A-Za-z0-9_$])[nN])?'(?:''|[^'])*(?:'|$))`,
+      String.raw`(?<identifier>"(?:""|[^"])*(?:"|$)|\[(?:\]\]|[^\]])*(?:\]|$)|@{0,2}${WORD})`,
+      NUMBER,
+    ].join("|"),
+    "g",
+  ),
+  oracle: new RegExp(
+    [
+      String.raw`(?<comment>--[^\n]*|${BLOCK_COMMENT})`,
+      // q'[...]' quoting, with its paired and single-character delimiters.
+      String.raw`(?<estring>(?<![A-Za-z0-9_$])[nN]?[qQ]'(?:\[[\s\S]*?(?:\]'|$)|\([\s\S]*?(?:\)'|$)|\{[\s\S]*?(?:\}'|$)|<[\s\S]*?(?:>'|$)|(?<q>[^\s\[({<])[\s\S]*?(?:\k<q>'|$)))`,
+      String.raw`(?<string>'(?:''|[^'])*(?:'|$))`,
+      String.raw`(?<identifier>"[^"]*(?:"|$)|:?${WORD}|:\d+)`,
+      NUMBER,
+    ].join("|"),
+    "g",
+  ),
+  sqlite: new RegExp(
+    [
+      String.raw`(?<comment>--[^\n]*|${BLOCK_COMMENT})`,
+      String.raw`(?<string>'(?:''|[^'])*(?:'|$))`,
+      String.raw`(?<identifier>"(?:""|[^"])*(?:"|$)|\x60[^\x60]*(?:\x60|$)|\[[^\]]*(?:\]|$)|\?\d+|${WORD})`,
+      NUMBER,
+    ].join("|"),
+    "g",
+  ),
+  // DuckDB follows PostgreSQL's lexical rules.
+  duckdb: /(?:)/g,
 };
+PATTERNS.duckdb = PATTERNS.postgres;
 
 export function redactSql(sql: string, dialect: Dialect = "postgres"): string {
   return sql.replace(PATTERNS[dialect], (match: string, ...args: unknown[]) => {

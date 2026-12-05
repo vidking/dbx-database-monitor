@@ -7,7 +7,8 @@
  * - "counter": a server counter increased; what happened in detail is unknown.
  */
 import { restarted, delta, type CounterSample } from "./rates";
-import type { Replication, Session, Snapshot } from "./types";
+import { compareIds } from "./ids";
+import type { Replication, Session, SessionId, Snapshot } from "./types";
 
 export type EventType =
   | "session_started"
@@ -50,12 +51,12 @@ export interface MonitorEvent {
   at: number;
   /** Time of the previous good sample; the change happened after it. */
   since: number | null;
-  pid: number | null;
+  pid: SessionId | null;
   user: string | null;
   database: string | null;
   application: string | null;
   query: string | null;
-  blockedBy: number[];
+  blockedBy: SessionId[];
   /** Age reported by the server for the query or transaction. */
   ageS: number | null;
   /** Short figure or name for server-wide events, such as "+2" or "85%". */
@@ -90,7 +91,7 @@ const same = (a: number | null, b: number | null, tolerance: number) => a === nu
 const isClient = (session: Session) => session.backendType === "client backend" || (session.backendType === null && session.database !== null);
 
 export class EventTracker {
-  private tracked = new Map<number, Tracked>();
+  private tracked = new Map<SessionId, Tracked>();
   private previousAt: number | null = null;
   private lostAt: number | null = null;
   private nextId = 1;
@@ -175,7 +176,7 @@ export class EventTracker {
       since = null;
     }
 
-    const seen = new Set<number>();
+    const seen = new Set<SessionId>();
     for (const session of section.data) {
       if (!isClient(session)) continue;
       seen.add(session.pid);
@@ -225,7 +226,7 @@ export class EventTracker {
         transactionStart = start;
       }
 
-      const blockers = [...session.blockedBy].sort((a, b) => a - b).join(",");
+      const blockers = [...session.blockedBy].sort(compareIds).join(",");
       if (blockers && blockers !== before?.blockers) emit("blocking_detected", "observed", { blockedBy: session.blockedBy });
       else if (!blockers && before?.blockers) emit("blocking_resolved", "inferred");
 

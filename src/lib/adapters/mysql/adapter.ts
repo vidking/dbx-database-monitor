@@ -171,7 +171,7 @@ const waitsForMetadata = (session: Session) => /waiting for .*(metadata|table le
 async function sampleSessions(run: QueryRunner, info: ServerInfo): Promise<{ data: Session[]; truncated: boolean }> {
   const result = await run(q.sessionsQuery({ timeMs: info.features.mariadb!, programName: info.features.programName! }), q.MAX_ROWS);
   const sessions = list(result, (row) => parse.session(row, MONITOR_TAG));
-  const byPid = new Map(sessions.data.map((item) => [item.pid, item]));
+  const byPid = new Map(sessions.data.map((item) => [item.pid as number, item]));
 
   // A privilege or feature lost since detection hides that detail, not the list.
   const optional = async (sql: string, maxRows: number): Promise<Row[]> => {
