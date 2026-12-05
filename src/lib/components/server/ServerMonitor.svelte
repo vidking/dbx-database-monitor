@@ -243,7 +243,7 @@
         {:else if view === "variables" || view === "status"}
           {#key view}<Comparison {t} {plugin} {entries} kind={view} bind:revealSql />{/key}
         {:else if view === "timeline"}
-          <Timeline {t} multiServer dialect="mysql" {events} bind:revealSql bind:longQueryS onclear={() => manager?.list().forEach((entry) => entry.controller.clearEvents())} />
+          <Timeline {t} {plugin} multiServer dialect="mysql" {events} bind:revealSql bind:longQueryS onclear={() => manager?.list().forEach((entry) => entry.controller.clearEvents())} />
         {:else if detail}
           <label>{t("colServer")}
             <select value={detail.connection.id} onchange={(event) => (detailId = event.currentTarget.value)}>
@@ -251,7 +251,7 @@
             </select>
           </label>
           {#key detail.controller}
-            <MonitorView {t} adapter={detail.adapter} monitor={detail.state} controller={detail.controller} compact={surface === "dock"} bind:revealSql bind:longQueryS />
+            <MonitorView {t} {plugin} adapter={detail.adapter} monitor={detail.state} controller={detail.controller} compact={surface === "dock"} bind:revealSql bind:longQueryS />
           {/key}
         {/if}
       </main>

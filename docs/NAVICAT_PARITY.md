@@ -4,21 +4,30 @@ The reference is the **Server Monitor tool inside Navicat Premium**, not the
 separate Navicat Monitor product. Parity is functional: no Navicat code,
 artwork or design is copied. Not affiliated with PremiumSoft.
 
-## How reliable the reference is
+## Reference
 
-Navicat was **not run**, and its current manual could not be fetched
-(help.navicat.com refused automated requests). The feature list comes from
-search excerpts of older or secondary material:
+Navicat 17 manuals, "Server Monitor" section (read 2026-12-05):
 
-- [Navicat Premium release notes](https://www.navicat.com/en/products/navicat-premium-release-note)
-- [How to stop a running process](https://help.navicat.com/hc/en-us/articles/217885698-How-to-stop-a-running-process)
-- [Database maintenance tasks manual](https://manualzz.com/doc/48947084/navicat-database-maintenance-tasks-user-manual) (mirror)
-- [Older user guide](https://fliphtml5.com/fdta/rfih/basic/201-232) (Navicat 12.x, mirror)
+- [Windows manual](https://www.navicat.com/manual/pdf_manual/en/navicat_17/win_manual/navicat_en.pdf#page=360), pages 359–360
+- [macOS manual](https://www.navicat.com/manual/pdf_manual/en/navicat_17/mac_manual/navicat_mac_en.pdf#page=362)
 
-They support: a process list over the check-listed servers, an End Process
-button, Variables and Status tabs, and View → Auto Refresh with a configurable
-interval. Editing variables and anything specific to the current release is
-**unverified**. Check this table against your own Navicat before relying on it.
+The maintainer also pointed to a
+[help article on stopping a process](https://help.navicat.com/hc/en-us/articles/217807908-How-to-stop-a-running-process)
+and a [video](https://www.youtube.com/watch?v=7Nb9BZM_DKc); neither could be read
+automatically, so nothing here rests on them. Navicat itself was not run.
+
+What the manual states:
+
+- Server types: MySQL, Oracle, PostgreSQL, SQL Server, MariaDB, MongoDB, Redis,
+  Snowflake. The type is chosen first, then its servers.
+- **Process List** of all selected servers; auto refresh with a set time;
+  **On Top** keeps a chosen process *at the top of the grid* (not a window that
+  stays above others); **End Process**.
+- **Variables** (not SQL Server). Editable for MySQL, MariaDB, Oracle and Redis.
+- **Status** (not SQL Server, not Snowflake).
+
+Navicat Monitor, the separate agentless product with alerts and history, is a
+different thing and is **not** the reference.
 
 ## Status values
 
@@ -30,12 +39,13 @@ API for it; it is absent, not simulated. **Not built**: possible, not done.
 | Navicat feature | Here | Engines | Status | Limits |
 | --- | --- | --- | --- | --- |
 | One monitor for several servers | Global Server Monitor workbench | All supported | Done | Connections must already be open in DBX |
-| Choose servers from a checklist | Connection explorer with multi-selection, search, filters | All connections listed | Done | DBX's own folders are not exposed to plugins; groups are the monitor's own |
+| Choose servers from a checklist | Connection explorer with multi-selection, search, filters; engines can be mixed | All connections listed | Done | DBX's own folders are not exposed to plugins; groups are the monitor's own |
 | Consolidated process list | Process list with a server column | PostgreSQL, MySQL family | Done | Sampled, not streamed |
 | End process | None | — | **Blocked** | The plugin API is read-only by design |
 | Variables tab | Variables compared side by side, per family | PostgreSQL, MySQL family | Done | Reading only |
 | Edit a variable | None | — | **Blocked** | Same reason |
 | Status tab | Status with deltas and per-second rates | PostgreSQL, MySQL family | Done | PostgreSQL has no `SHOW STATUS`; totals of `pg_stat_database` are shown |
+| On Top a process | Pin: the row stays at the top of the table | All supported | Done | |
 | Auto refresh on/off | Toolbar switch | All supported | Done | |
 | Set auto-refresh time | 1, 3, 5, 10, 15, 30, 60 s or custom | All supported | Done | A slow server stretches its own cycle |
 | Oracle, MongoDB | None | — | Not built (Oracle), **Blocked** (MongoDB) | See [COMPATIBILITY](COMPATIBILITY.md) |
@@ -44,7 +54,7 @@ API for it; it is absent, not simulated. **Not built**: possible, not done.
 
 | Feature | Status |
 | --- | --- |
-| Pin processes; mark the ones no longer observed | Done |
+| Mark pinned processes that are no longer observed | Done |
 | Sort, search, filters, column choice and width | Done |
 | CSV and JSON export through DBX's save dialog | Done |
 | Copy cell | Done |

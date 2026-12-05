@@ -29,10 +29,17 @@ export type EventType =
 
 export type Evidence = "observed" | "inferred" | "counter";
 
+export type Severity = "critical" | "warning" | "info";
+
+const CRITICAL: EventType[] = ["blocking_detected", "connection_lost", "saturation", "deadlocks", "replication_degraded"];
+const WARNING: EventType[] = ["long_query", "slow_queries"];
+
+export const severityOf = (type: EventType): Severity => (CRITICAL.includes(type) ? "critical" : WARNING.includes(type) ? "warning" : "info");
+
 export interface MonitorEvent {
   /** Set only in timelines that merge several servers. */
   server?: string;
-  dialect?: "postgres" | "mysql";
+  dialect?: import("./types").Dialect;
   key?: string;
   /** The session belongs to the account the monitor reads with. */
   ownAccount?: boolean;

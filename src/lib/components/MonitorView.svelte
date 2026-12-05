@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import type { DbxPlugin } from "../host/dbx";
   import type { MessageKey, Translate } from "../i18n";
   import type { MonitorController, MonitorState } from "../monitor/controller";
   import { errorKeys } from "../monitor/errors";
@@ -18,8 +19,9 @@
 
   // Every view of one connection. The parent owns the controller and recreates
   // this component per server, so adapter and controller are fixed.
-  let { t, adapter, monitor, controller, compact = false, revealSql = $bindable(false), longQueryS = $bindable(60) }: {
+  let { t, plugin, adapter, monitor, controller, compact = false, revealSql = $bindable(false), longQueryS = $bindable(60) }: {
     t: Translate;
+    plugin?: DbxPlugin;
     adapter: MonitorAdapter;
     monitor: MonitorState;
     controller: MonitorController;
@@ -99,7 +101,7 @@
 
   <main>
     {#if tab === "timeline"}
-      <Timeline {t} dialect={adapter.dialect} events={monitor.events} bind:revealSql bind:longQueryS onclear={() => controller.clearEvents()} />
+      <Timeline {t} {plugin} dialect={adapter.dialect} events={monitor.events} bind:revealSql bind:longQueryS onclear={() => controller.clearEvents()} />
     {:else if !monitor.snapshot}
       <!-- A failure is already explained by the notice above. -->
       {#if !monitor.error}<div class="empty">{t("sampling")}</div>{/if}

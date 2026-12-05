@@ -2,15 +2,22 @@
   import type { MessageKey, Translate } from "../i18n";
   import type { EventType, MonitorEvent } from "../monitor/events";
   import { formatDuration, UNAVAILABLE } from "../monitor/format";
+  import type { DbxPlugin } from "../host/dbx";
   import { redactSql } from "../monitor/redact";
+  import { severityOf } from "../monitor/events";
+  import { EVENT_HEADER, eventRows, filterEvents } from "../monitor/timeline";
+  import { toCsv, toJson } from "../server/export";
+  import { saveText } from "./server/save";
   import type { Dialect } from "../monitor/types";
 
-  let { t, events, dialect, multiServer = false, revealSql = $bindable(false), longQueryS = $bindable(60), onclear }: {
+  let { t, events, dialect, multiServer = false, plugin, revealSql = $bindable(false), longQueryS = $bindable(60), onclear }: {
     t: Translate;
     events: MonitorEvent[];
     dialect: Dialect;
     /** Adds the server column to a merged timeline. */
     multiServer?: boolean;
+    /** Needed to export through DBX's save dialog. */
+    plugin?: DbxPlugin;
     revealSql?: boolean;
     longQueryS?: number;
     onclear: () => void;
@@ -44,28 +51,34 @@
     connection_lost: "evConnectionLost",
     connection_recovered: "evConnectionRecovered",
   };
-  const danger: EventType[] = ["blocking_detected", "connection_lost", "saturation", "deadlocks", "replication_degraded"];
-  const warn: EventType[] = ["long_query", "slow_queries"];
-
   let category = $state("");
+  let server = $state("");
+  let user = $state("");
+  let severity = $state<"" | "critical" | "warning" | "info">("");
   // DBX's pooled connections come and go under the monitoring account.
   let hideOwn = $state(true);
   let search = $state("");
-  let filtered = $derived.by(() => {
-    const types = categories.find(([id]) => id === category)?.[2];
-    const needle = search.trim().toLowerCase();
-    return events
-      .filter(
-        (event) =>
-          (!types || types.includes(event.type)) &&
-          !(hideOwn && event.ownAccount && (event.type === "session_started" || event.type === "session_gone")) &&
-          (!needle ||
-            [event.server ?? null, event.pid, event.user, event.database, event.application, event.query, event.detail].some(
-              (value) => value !== null && String(value).toLowerCase().includes(needle),
-            )),
-      )
-      .reverse();
-  });
+  let notice = $state("");
+  const distinct = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => !!value))].sort();
+  let servers = $derived(distinct(events.map((event) => event.server)));
+  let users = $derived(distinct(events.map((event) => event.user)));
+  let filtered = $derived(
+    filterEvents(events, {
+      types: categories.find(([id]) => id === category)?.[2] ?? [],
+      server,
+      user,
+      severity,
+      search,
+      hideOwnLogins: hideOwn,
+    }).reverse(),
+  );
+
+  async function exportAs(format: "csv" | "json") {
+    if (!plugin) return;
+    const rows = eventRows([...filtered].reverse(), dialect, revealSql);
+    const body = format === "csv" ? toCsv(EVENT_HEADER, rows) : toJson(EVENT_HEADER, rows);
+    notice = await saveText(plugin, t, `database-monitor-events.${format}`, format === "csv" ? "text/csv" : "application/json", body);
+  }
 
   const time = (at: number) => new Date(at).toLocaleTimeString();
   const sql = (event: MonitorEvent) => (event.query ? (revealSql ? event.query : redactSql(event.query, event.dialect ?? dialect)) : "");
@@ -76,6 +89,22 @@
     <option value="">{t("allEvents")}</option>
     {#each categories as [id, label]}<option value={id}>{t(label)}</option>{/each}
   </select>
+  {#if multiServer}
+    <select aria-label={t("colServer")} bind:value={server}>
+      <option value="">{t("allServers")}</option>
+      {#each servers as name}<option value={name}>{name}</option>{/each}
+    </select>
+  {/if}
+  <select aria-label={t("user")} bind:value={user}>
+    <option value="">{t("allUsers")}</option>
+    {#each users as name}<option value={name}>{name}</option>{/each}
+  </select>
+  <select aria-label={t("severity")} bind:value={severity}>
+    <option value="">{t("allSeverities")}</option>
+    <option value="critical">{t("severityCritical")}</option>
+    <option value="warning">{t("severityWarning")}</option>
+    <option value="info">{t("severityInfo")}</option>
+  </select>
   <input type="search" placeholder={t("search")} aria-label={t("search")} bind:value={search} />
   <label>{t("longRunning")}
     <select bind:value={longQueryS}>{#each [5, 30, 60, 300, 900] as s}<option value={s}>{formatDuration(s)}</option>{/each}</select>
@@ -83,6 +112,11 @@
   <label title={t("showSqlWarning")}><input type="checkbox" bind:checked={revealSql} />{t("showSql")}</label>
   {#if multiServer}<label><input type="checkbox" bind:checked={hideOwn} />{t("hideOwnLogins")}</label>{/if}
   <button type="button" onclick={onclear} disabled={events.length === 0}>{t("clearEvents")}</button>
+  {#if plugin}
+    <button type="button" disabled={filtered.length === 0} onclick={() => exportAs("csv")}>{t("exportCsv")}</button>
+    <button type="button" disabled={filtered.length === 0} onclick={() => exportAs("json")}>{t("exportJson")}</button>
+  {/if}
+  {#if notice}<span class="muted">{notice}</span>{/if}
 </div>
 <div class="muted note">{t("timelineNote")}</div>
 
@@ -100,7 +134,7 @@
       </thead>
       <tbody>
         {#each filtered.slice(0, RENDER_LIMIT) as event (event.key ?? event.id)}
-          <tr class={danger.includes(event.type) ? "danger" : warn.includes(event.type) ? "warn" : ""}>
+          <tr class={severityOf(event.type) === "critical" ? "danger" : severityOf(event.type) === "warning" ? "warn" : ""}>
             <td title={event.since ? t("between", { from: time(event.since), to: time(event.at) }) : undefined}>{time(event.at)}</td>
             {#if multiServer}<td>{event.server}</td>{/if}
             <td>{t(labels[event.type])}{event.blockedBy.length ? ` ← ${event.blockedBy.join(", ")}` : ""}</td>
