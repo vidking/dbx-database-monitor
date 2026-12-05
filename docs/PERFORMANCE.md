@@ -128,7 +128,7 @@ Same session and conditions: 50 connections open, 10 or 50 of them monitored at
 | 0.3.0 | 1.35 % / 914 MB | 5.9 % / 895 MB | 18.7 % / 1039 MB |
 | first 0.3.1 candidate `d5215194…` | 1.3 % / 795 MB | 11.3 % / 760 MB | 29.3 % / 889 MB |
 | candidate `7a56b019…` | 2.9 % / 862 MB | 9.5 % / 1015 MB | **19.5 %** / 1022 MB |
-| candidate `eeb69c1a…` | 3.0 % / 865 MB | **7.2 %** / 889 MB | not measured |
+| candidate `eeb69c1a…` | 3.0 % / 865 MB | **7.2 %** / 889 MB | **19.7 %** / 1223 MB (60 min) |
 
 - The first candidate used about 60 % more CPU than 0.3.0 for the same
   statements. Staggered polling made each server's answer redraw the screen on
@@ -156,10 +156,24 @@ not include drawing the result.
 
 No difference beyond the spread between runs.
 
+### 60-minute session
+
+Candidate `eeb69c1a…`, 50 PostgreSQL servers, Balanced, process list on screen,
+no suspend or lid event.
+
+- 36 667 cycles, 108 417 statements, 0 failures, 0 timeouts.
+- Query latency p50 15 ms, p95 28 ms, worst p99 54 ms. Cycle interval 4.5–5.5 s.
+- Server side: 0.656 transactions/s per server (min 0.653, max 0.660).
+- CPU mean 19.7 %, p95 22.4 %. By 10-minute block: 19.7, 19.8, 19.8, 19.9, 19.4,
+  19.5 %.
+- PSS mean 1223 MB. By 10-minute block the mean was 1196, 1216, 1257, 1233, 1217,
+  1221 MB, in a sawtooth between about 1065 and 1545 MB. First sample 1221 MB,
+  last 1103 MB. No sustained growth. An SQL editor tab was also open.
+
 ### Other runs
 
 - A first 30-minute run with 50 servers was **discarded**: DBX exited after about
   17 minutes. No core dump and no out-of-memory record were found; the timing
   suggests it was closed from outside, which could not be confirmed.
 
-Pending: a 60-minute session, MySQL-family servers and repeated runs.
+Pending: MySQL-family servers and repeated runs.
