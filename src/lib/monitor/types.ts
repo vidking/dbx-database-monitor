@@ -248,7 +248,9 @@ export interface MonitorAdapter {
   readonly engine: string;
   readonly dialect: Dialect;
   /** Detail tabs that make no sense for this engine. */
-  readonly omitTabs?: readonly ("sessions" | "transactions" | "locks" | "waits")[];
+  readonly omitTabs?: readonly ("sessions" | "processes" | "queries" | "transactions" | "locks" | "waits")[];
+  /** A file database: there are no server sessions or connection limits. */
+  readonly sessionless?: boolean;
   /**
    * Hands over to a more specific adapter once the server has identified
    * itself, for products that share a DBX connection type.

@@ -1,7 +1,9 @@
 import type { QueryDataRequest, QueryDataResult } from "../host/dbx";
 import type { MonitorAdapter, QueryRunner } from "../monitor/types";
 import { clickhouseAdapter } from "./clickhouse/adapter";
+import { duckdbAdapter } from "./duckdb/adapter";
 import { mysqlAdapter } from "./mysql/adapter";
+import { sqliteAdapter } from "./sqlite/adapter";
 import { sqlserverAdapter } from "./sqlserver/adapter";
 import { oracleAdapter } from "./oracle/adapter";
 import { postgresAdapter } from "./postgres/adapter";
@@ -19,6 +21,8 @@ const ADAPTERS: Record<string, MonitorAdapter> = {
   mariadb: mysqlAdapter,
   clickhouse: clickhouseAdapter,
   oracle: oracleAdapter,
+  sqlite: sqliteAdapter,
+  duckdb: duckdbAdapter,
   sqlserver: sqlserverAdapter,
 };
 

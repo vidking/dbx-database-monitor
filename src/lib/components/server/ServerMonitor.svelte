@@ -237,6 +237,9 @@
           {#each entries.filter((entry) => entry.state.info && !entry.state.info.canReadAllStats) as entry (entry.connection.id)}
             <p class="notice">{t("serverError", { server: entry.connection.name, error: t(entry.adapter.dialect === "mysql" ? "needsProcess" : "needsStats") })}</p>
           {/each}
+          {#each entries.filter((entry) => entry.adapter.sessionless) as entry (entry.connection.id)}
+            <p class="notice">{t("serverError", { server: entry.connection.name, error: t("noServerSessions") })}</p>
+          {/each}
           <ProcessList {t} {plugin} {entries} {prefs} onprefs={savePrefs} bind:pins bind:revealSql bind:longQueryS />
         {:else if view === "servers"}
           <ServerCards {t} {entries} onopen={open} onstop={stop} />

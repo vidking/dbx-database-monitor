@@ -106,7 +106,7 @@
       <!-- A failure is already explained by the notice above. -->
       {#if !monitor.error}<div class="empty">{t("sampling")}</div>{/if}
     {:else if tab === "overview"}
-      <Overview {t} {compact} info={monitor.info} section={monitor.snapshot.overview} specs={overviewSpecs} metrics={monitor.metrics} history={monitor.history} />
+      <Overview {t} {compact} sessionless={adapter.sessionless === true} info={monitor.info} section={monitor.snapshot.overview} specs={overviewSpecs} metrics={monitor.metrics} history={monitor.history} />
     {:else if tab === "innodb"}
       {#if overview && !overview.ok}
         <p class="notice error">{t("sectionFailed", { error: overview.error })}</p>

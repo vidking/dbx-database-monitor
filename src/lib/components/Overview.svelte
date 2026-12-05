@@ -5,7 +5,7 @@
   import type { Metrics as MetricValues, MetricSpec, Overview, Section, ServerInfo } from "../monitor/types";
   import Metrics from "./Metrics.svelte";
 
-  let { t, info, section, specs, metrics, history, compact = false }: {
+  let { t, info, section, specs, metrics, history, compact = false, sessionless = false }: {
     t: Translate;
     info: ServerInfo | null;
     section: Section<Overview>;
@@ -14,6 +14,8 @@
     history: HistoryPoint[];
     /** Short surfaces such as the bottom dock. */
     compact?: boolean;
+    /** A file database has no connections to count. */
+    sessionless?: boolean;
   } = $props();
 
   const roles = { primary: "primary", standby: "standby", writable: "writable", readOnly: "readOnlyServer" } as const;
@@ -35,6 +37,7 @@
       <div><dt>{t("role")}</dt><dd>{data.role === null ? UNAVAILABLE : t(roles[data.role])}</dd></div>
     </dl>
 
+    {#if !sessionless}
     <div class="card">
       <div class="usage-head"><span class="muted">{t("connectionUse")}</span><strong>{formatPercent(usage)}</strong></div>
       <div class="bar" role="meter" aria-label={t("connectionUse")} aria-valuemin="0" aria-valuemax="100" aria-valuenow={usage === null ? undefined : Math.round(usage * 100)}>
@@ -48,14 +51,15 @@
         })}
       </div>
     </div>
+    {/if}
 
     <Metrics
       {t}
       {specs}
       {metrics}
       {history}
-      sessionCharts
-      tiles={[
+      sessionCharts={!sessionless}
+      tiles={sessionless ? [] : [
         [t("active"), formatNumber(data.active)],
         [t("idle"), formatNumber(data.idle)],
         [t("idleInTx"), formatNumber(data.idleInTransaction)],
