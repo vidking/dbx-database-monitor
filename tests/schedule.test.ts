@@ -6,6 +6,7 @@ import { Limiter } from "../src/lib/monitor/limiter";
 import { Poller } from "../src/lib/monitor/poller";
 import { clampSeconds, cooldownMs, isDue, isStale, PROFILES, resolveIntervals } from "../src/lib/monitor/schedule";
 import type { QueryRunner } from "../src/lib/monitor/types";
+import { sampleNotifyMs } from "../src/lib/server/manager";
 import { parsePreferences } from "../src/lib/server/prefs";
 import { every } from "./fixtures";
 
@@ -180,5 +181,11 @@ describe("after a timeout", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(state?.snapshot?.locks).toBeNull();
     controller.dispose();
+  });
+});
+
+describe("redraws", () => {
+  it("gathers samples for longer when there are more servers, never over a second", () => {
+    expect([1, 4, 10, 500].map(sampleNotifyMs)).toEqual([80, 400, 1000, 1000]);
   });
 });

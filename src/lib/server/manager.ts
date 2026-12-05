@@ -34,6 +34,12 @@ export interface ManagerOptions {
 const EMPTY: MonitorState = { diagnostics: NO_DIAGNOSTICS, info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false, slow: false };
 /** State changes arriving together are rendered once. */
 const NOTIFY_MS = 80;
+/**
+ * Answers from many servers arrive spread out, and each redraw covers all of
+ * them: with more servers, samples are gathered for longer before redrawing.
+ */
+const MAX_NOTIFY_MS = 1000;
+export const sampleNotifyMs = (servers: number) => (servers <= 1 ? NOTIFY_MS : Math.min(MAX_NOTIFY_MS, servers * 100));
 
 type Hold = "user" | "manual" | "hidden";
 
@@ -52,6 +58,7 @@ export class ServerMonitorManager {
   private longQueryS = 60;
   private extra: ExtraId | null = null;
   private notifyTimer: ReturnType<typeof setTimeout> | undefined;
+  private notifyDue = 0;
   private disposed = false;
 
   constructor(private readonly options: ManagerOptions) {
@@ -154,7 +161,8 @@ export class ServerMonitorManager {
         entry.state = state;
         entry.adapter = controller!.adapter;
         if (state.error?.kind === "denied") this.admitted.delete(connection.id);
-        this.notify();
+        // A denial removes data from the screen without waiting.
+        this.notify(state.error?.kind === "denied" ? NOTIFY_MS : sampleNotifyMs(this.entries.size));
       },
       { jitter: this.options.jitter ?? 0 },
     );
@@ -196,12 +204,16 @@ export class ServerMonitorManager {
     this.notify();
   }
 
-  private notify(): void {
-    if (this.notifyTimer !== undefined || this.disposed) return;
+  /** What the user does shows at once; samples may wait for each other. */
+  private notify(delayMs = NOTIFY_MS): void {
+    const due = Date.now() + delayMs;
+    if (this.disposed || (this.notifyTimer !== undefined && this.notifyDue <= due)) return;
+    clearTimeout(this.notifyTimer);
+    this.notifyDue = due;
     this.notifyTimer = setTimeout(() => {
       this.notifyTimer = undefined;
       // New objects, so views that compare by identity see the change.
       this.options.onChange(this.list().map((entry) => ({ ...entry })));
-    }, NOTIFY_MS);
+    }, delayMs);
   }
 }

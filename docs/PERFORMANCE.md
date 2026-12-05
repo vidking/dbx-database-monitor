@@ -118,11 +118,34 @@ No failure or timeout in 9800 cycles. DBX held 104 sessions on that server.
 The monitor does not know that two connections reach the same server and reads
 it once per connection. Select one connection per server.
 
+### Comparison with 0.3.0, and a regression it found
+
+Same session and conditions: 50 connections open, 10 or 50 of them monitored at
+5 s, no spinner on screen. CPU mean / PSS mean.
+
+| Build | idle | 10 servers (5 min) | 50 servers (15 min) |
+| --- | --- | --- | --- |
+| 0.3.0 | 1.35 % / 914 MB | 5.9 % / 895 MB | 18.7 % / 1039 MB |
+| first 0.3.1 candidate `d5215194…` | 1.3 % / 795 MB | 11.3 % / 760 MB | 29.3 % / 889 MB |
+| candidate `7a56b019…` | 2.9 % / 862 MB | 9.5 % / 1015 MB | **19.5 %** / 1022 MB |
+| candidate `eeb69c1a…` | 3.0 % / 865 MB | **7.2 %** / 889 MB | not measured |
+
+- The first candidate used about 60 % more CPU than 0.3.0 for the same
+  statements. Staggered polling made each server's answer redraw the screen on
+  its own. Samples are now gathered for up to 1 s before redrawing.
+- At 10 servers the increase over idle is 4.2 points against 4.6 for 0.3.0; at 50
+  it is 16.6 against 17.3 (build `7a56b019…`, whose gathering time at 50 servers
+  is the same as in the next one).
+- The other tables on this page were measured with the first candidate: their CPU
+  figures are higher than current builds use. PSS is not comparable across runs
+  with different numbers of open DBX tabs.
+- A 0.3.0 run with a loading spinner left on screen read 29 % at idle and was
+  discarded. Check the idle figure before trusting a campaign.
+
 ### Other runs
 
 - A first 30-minute run with 50 servers was **discarded**: DBX exited after about
   17 minutes. No core dump and no out-of-memory record were found; the timing
   suggests it was closed from outside, which could not be confirmed.
 
-Pending: a 60-minute session, SQL editor responsiveness, comparison with 0.3.0,
-MySQL-family servers and repeated runs.
+Pending: a 60-minute session, SQL editor responsiveness, MySQL-family servers and repeated runs.
