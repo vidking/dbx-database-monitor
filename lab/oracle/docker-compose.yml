@@ -1,0 +1,14 @@
+# Disposable Oracle Database Free for development and testing only. Running it
+# accepts the Oracle Free Use Terms and Conditions. Port bound to loopback.
+# Run it only after accepting those terms yourself; CI does not run this lab.
+#
+#   lab/oracle/up.sh
+name: dbx-database-monitor-lab-oracle
+
+services:
+  db:
+    image: ${ORACLE_IMAGE:-gvenzl/oracle-free:23-slim-faststart}
+    environment:
+      ORACLE_PASSWORD: Lab_only_password1
+    ports:
+      - "127.0.0.1:${LAB_ORACLE_PORT:-51521}:1521"

@@ -3,6 +3,7 @@ import type { MonitorAdapter, QueryRunner } from "../monitor/types";
 import { clickhouseAdapter } from "./clickhouse/adapter";
 import { mysqlAdapter } from "./mysql/adapter";
 import { sqlserverAdapter } from "./sqlserver/adapter";
+import { oracleAdapter } from "./oracle/adapter";
 import { postgresAdapter } from "./postgres/adapter";
 
 export const QUERY_TIMEOUT_MS = 10_000;
@@ -17,6 +18,7 @@ const ADAPTERS: Record<string, MonitorAdapter> = {
   mysql: mysqlAdapter,
   mariadb: mysqlAdapter,
   clickhouse: clickhouseAdapter,
+  oracle: oracleAdapter,
   sqlserver: sqlserverAdapter,
 };
 

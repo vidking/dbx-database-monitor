@@ -15,6 +15,7 @@
     "test:lab": "vitest run tests/postgres.lab.test.ts --mode lab",
     "test:lab:mysql": "vitest run tests/mysql.lab.test.ts --mode lab --disableConsoleIntercept",
     "test:lab:clickhouse": "vitest run tests/clickhouse.lab.test.ts --mode lab --disableConsoleIntercept",
+    "test:lab:oracle": "vitest run tests/oracle.lab.test.ts --mode lab --disableConsoleIntercept",
     "test:lab:sqlserver": "vitest run tests/sqlserver.lab.test.ts --mode lab --disableConsoleIntercept",
     "test:lab:tidb": "vitest run tests/tidb.lab.test.ts --mode lab --disableConsoleIntercept",
     "test:lab:cockroach": "vitest run tests/cockroach.lab.test.ts --mode lab --disableConsoleIntercept",

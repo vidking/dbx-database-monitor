@@ -19,6 +19,7 @@ fn dialect(path: &str) -> DatabaseType {
     match name.split('-').next().unwrap_or_default() {
         "mysql" => DatabaseType::Mysql,
         "clickhouse" => DatabaseType::ClickHouse,
+        "oracle" => DatabaseType::Oracle,
         "sqlserver" => DatabaseType::SqlServer,
         _ => DatabaseType::Postgres,
     }
@@ -34,6 +35,8 @@ fn main() {
         (DatabaseType::Mysql, "SET GLOBAL event_scheduler = ON"),
         (DatabaseType::Mysql, "SELECT 1; SELECT 2"),
         (DatabaseType::ClickHouse, "KILL QUERY WHERE 1"),
+        (DatabaseType::Oracle, "ALTER SYSTEM KILL SESSION '1,2'"),
+        (DatabaseType::Oracle, "BEGIN DBMS_STATS.GATHER_DATABASE_STATS; END;"),
         (DatabaseType::SqlServer, "KILL 51"),
         (DatabaseType::SqlServer, "EXEC sp_configure 'max degree of parallelism', 1"),
         (DatabaseType::ClickHouse, "SYSTEM FLUSH LOGS"),

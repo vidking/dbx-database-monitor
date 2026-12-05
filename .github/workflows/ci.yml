@@ -128,20 +128,6 @@ jobs:
       - run: lab/cockroach/up.sh
       - run: npm run test:lab:cockroach
 
-  sqlserver:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # Developer Edition: running it accepts Microsoft's SQL Server EULA.
-      - run: lab/sqlserver/up.sh
-      - run: lab/sqlserver/scenarios.sh 120
-      - run: npm run test:lab:sqlserver
-
   dbx-read-only-gate:
     runs-on: ubuntu-latest
     steps:
