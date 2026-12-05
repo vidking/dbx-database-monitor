@@ -43,6 +43,20 @@ export const identityQuery = () =>
 
 export const statusQuery = () => tagged(`SHOW GLOBAL STATUS WHERE Variable_name IN (${quoted(STATUS_NAMES)})`);
 export const variablesQuery = () => tagged(`SHOW GLOBAL VARIABLES WHERE Variable_name IN (${quoted(VARIABLE_NAMES)})`);
+export const VARIABLE_ROWS = 2000;
+
+export const allStatusQuery = () => tagged("SHOW GLOBAL STATUS");
+export const allVariablesQuery = () => tagged("SHOW GLOBAL VARIABLES");
+
+/** MariaDB 10.1 and later describe their variables. */
+export const mariaVariablesQuery = () =>
+  tagged(`SELECT LOWER(VARIABLE_NAME) AS name, GLOBAL_VALUE AS value, DEFAULT_VALUE AS default_value,
+       VARIABLE_COMMENT AS description, VARIABLE_TYPE AS type, READ_ONLY AS read_only
+FROM information_schema.SYSTEM_VARIABLES
+WHERE GLOBAL_VALUE IS NOT NULL
+ORDER BY VARIABLE_NAME
+LIMIT ${VARIABLE_ROWS}`);
+
 export const clusterQuery = () => tagged(`SHOW GLOBAL STATUS WHERE Variable_name IN (${quoted(WSREP_NAMES)})`);
 
 /** Cheap probes: each fails when the object or the privilege is missing. */

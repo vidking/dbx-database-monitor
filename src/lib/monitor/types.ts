@@ -7,7 +7,7 @@ import type { MessageKey } from "../i18n";
 /** SQL lexical family, used to mask literals correctly. */
 export type Dialect = "postgres" | "mysql";
 
-export type ExtraId = "analytics" | "scheduler" | "replication";
+export type ExtraId = "analytics" | "scheduler" | "replication" | "variables" | "status";
 
 export type UnavailableReason = "unsupportedVersion" | "privileges" | "performanceSchemaOff" | "instrumentOff" | "featureUnavailable";
 
@@ -170,7 +170,37 @@ export interface SchedulerData {
   events: ScheduledEvent[];
 }
 
+export interface Variable {
+  name: string;
+  /** Global value. Null when the server hides or does not set it. */
+  value: string | null;
+  unit: string | null;
+  description: string | null;
+  defaultValue: string | null;
+  type: string | null;
+  /** Whether the server lets it be changed; null when it does not say. */
+  modifiable: boolean | null;
+  /** The value may hold a secret and stays masked unless the user asks. */
+  sensitive: boolean;
+}
+
+export interface StatusItem {
+  name: string;
+  value: string | null;
+  /** Only counters get a per-second rate. */
+  kind: "counter" | "gauge";
+  delta: number | null;
+  rate: number | null;
+}
+
+export interface StatusData {
+  uptimeS: number | null;
+  items: StatusItem[];
+}
+
 export interface ExtraData {
+  variables: Variable[];
+  status: StatusData;
   analytics: Digest[];
   scheduler: SchedulerData;
   replication: Replication;

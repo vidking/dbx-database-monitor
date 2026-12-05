@@ -6,6 +6,22 @@
 /** Marks our own statements in pg_stat_activity. */
 export const MONITOR_TAG = "/* dbx-database-monitor */";
 
+export const settingsQuery = () => `${MONITOR_TAG}
+SELECT name, setting, unit, short_desc, boot_val, vartype, context
+FROM pg_catalog.pg_settings
+ORDER BY name`;
+
+export const STATUS_COUNTERS = [
+  "xact_commit", "xact_rollback", "blks_read", "blks_hit", "tup_returned", "tup_fetched",
+  "tup_inserted", "tup_updated", "tup_deleted", "conflicts", "temp_files", "temp_bytes", "deadlocks",
+];
+
+export const statusQuery = () => `${MONITOR_TAG}
+SELECT EXTRACT(EPOCH FROM now() - pg_catalog.pg_postmaster_start_time())::bigint AS uptime_s,
+       pg_catalog.sum(numbackends) AS numbackends,
+       ${STATUS_COUNTERS.map((name) => `pg_catalog.sum(${name})::text AS ${name}`).join(",\n       ")}
+FROM pg_catalog.pg_stat_database`;
+
 export const MIN_SERVER_VERSION = 120000;
 export const QUERY_TEXT_LIMIT = 4000;
 

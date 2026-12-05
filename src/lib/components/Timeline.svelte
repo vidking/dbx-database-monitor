@@ -5,10 +5,12 @@
   import { redactSql } from "../monitor/redact";
   import type { Dialect } from "../monitor/types";
 
-  let { t, events, dialect, revealSql = $bindable(false), longQueryS = $bindable(60), onclear }: {
+  let { t, events, dialect, multiServer = false, revealSql = $bindable(false), longQueryS = $bindable(60), onclear }: {
     t: Translate;
     events: MonitorEvent[];
     dialect: Dialect;
+    /** Adds the server column to a merged timeline. */
+    multiServer?: boolean;
     revealSql?: boolean;
     longQueryS?: number;
     onclear: () => void;
@@ -55,7 +57,7 @@
         (event) =>
           (!types || types.includes(event.type)) &&
           (!needle ||
-            [event.pid, event.user, event.database, event.application, event.query, event.detail].some(
+            [event.server ?? null, event.pid, event.user, event.database, event.application, event.query, event.detail].some(
               (value) => value !== null && String(value).toLowerCase().includes(needle),
             )),
       )
@@ -63,7 +65,7 @@
   });
 
   const time = (at: number) => new Date(at).toLocaleTimeString();
-  const sql = (event: MonitorEvent) => (event.query ? (revealSql ? event.query : redactSql(event.query, dialect)) : "");
+  const sql = (event: MonitorEvent) => (event.query ? (revealSql ? event.query : redactSql(event.query, event.dialect ?? dialect)) : "");
 </script>
 
 <div class="toolbar">
@@ -87,15 +89,16 @@
     <table>
       <thead>
         <tr>
-          {#each [t("time"), t("event"), t("evidence"), t("pid"), t("user"), t("application"), t("duration"), t("detail"), t("query")] as heading}
+          {#each [t("time"), ...(multiServer ? [t("colServer")] : []), t("event"), t("evidence"), t("pid"), t("user"), t("application"), t("duration"), t("detail"), t("query")] as heading}
             <th>{heading}</th>
           {/each}
         </tr>
       </thead>
       <tbody>
-        {#each filtered.slice(0, RENDER_LIMIT) as event (event.id)}
+        {#each filtered.slice(0, RENDER_LIMIT) as event (event.key ?? event.id)}
           <tr class={danger.includes(event.type) ? "danger" : warn.includes(event.type) ? "warn" : ""}>
             <td title={event.since ? t("between", { from: time(event.since), to: time(event.at) }) : undefined}>{time(event.at)}</td>
+            {#if multiServer}<td>{event.server}</td>{/if}
             <td>{t(labels[event.type])}{event.blockedBy.length ? ` ← ${event.blockedBy.join(", ")}` : ""}</td>
             <td><span class="badge {event.evidence}">{t(event.evidence)}</span></td>
             <td>{event.pid ?? UNAVAILABLE}</td>

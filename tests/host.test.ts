@@ -37,10 +37,17 @@ describe("package metadata", () => {
     expect(manifest.contributions.map((item) => item.id)).toContain(DOCK_COMMAND_ID);
   });
 
+  // DBX rejects the whole package otherwise; the published schema does not say so.
+  it("uses only the menu groups the host accepts", () => {
+    const items = manifest.contributions.flatMap((item) => ("items" in item ? (item.items as { group: string }[]) : []));
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) expect(["navigation", "primary", "secondary", "destructive"]).toContain(item.group);
+  });
+
   it("keeps version and permissions consistent, with no extra capability", () => {
     expect(pkg.version).toBe(manifest.version);
     expect(store.permissions).toEqual(manifest.permissions);
-    expect(manifest.permissions).toEqual(["host.data:read", "host.connections:read", "host.workbench"]);
+    expect(manifest.permissions).toEqual(["host.data:read", "host.connections:read", "host.workbench", "host.storage"]);
     expect(manifest.entrypoints).not.toHaveProperty("backend");
   });
 

@@ -3,7 +3,7 @@
  * previous one settles, failures back off exponentially, and independent pause
  * reasons (user, hidden surface, halted) must all clear before it resumes.
  */
-export type PauseReason = "user" | "hidden" | "halted";
+export type PauseReason = "user" | "manual" | "hidden" | "halted";
 
 export interface PollerOptions {
   intervalMs: number;

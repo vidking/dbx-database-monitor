@@ -2,6 +2,15 @@ import type { QueryRows, Section } from "./types";
 
 export type ErrorKind = "denied" | "closed" | "timeout" | "permission" | "unsupported" | "other";
 
+export const errorKeys = {
+  denied: "errorDenied",
+  closed: "errorClosed",
+  timeout: "errorTimeout",
+  permission: "errorPermission",
+  unsupported: "errorUnsupported",
+  other: "errorOther",
+} as const satisfies Record<ErrorKind, string>;
+
 /** The server was reached but is not one this plugin can monitor. */
 export class UnsupportedServerError extends Error {
   override readonly name = "UnsupportedServerError";

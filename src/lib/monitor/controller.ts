@@ -1,8 +1,9 @@
+import { withRates } from "./catalog";
 import { classifyError, errorMessage, section, type ErrorKind } from "./errors";
 import { EVENT_LIMIT, EventTracker, type MonitorEvent } from "./events";
 import { Poller } from "./poller";
 import { computeMetrics, type CounterSample } from "./rates";
-import type { ExtraCollector, ExtraId, Extras, Metrics, MonitorAdapter, QueryRunner, ServerInfo, Snapshot } from "./types";
+import type { ExtraCollector, ExtraId, Extras, Metrics, MonitorAdapter, QueryRunner, ServerInfo, Snapshot, StatusData } from "./types";
 
 /** Chart series: metric labels plus the session counts. */
 export interface HistoryPoint {
@@ -59,11 +60,11 @@ export class MonitorController {
     this.poller.start();
   }
 
-  pause(reason: "user" | "hidden"): void {
+  pause(reason: "user" | "manual" | "hidden"): void {
     this.poller.pause(reason);
   }
 
-  resume(reason: "user" | "hidden"): void {
+  resume(reason: "user" | "manual" | "hidden"): void {
     this.poller.resume(reason);
   }
 
@@ -176,8 +177,12 @@ export class MonitorController {
       if (info.unavailable[id] || (!active && !collector.background)) continue;
       const last = this.state.extras[id];
       if (last && !(force && active) && Date.now() - last.takenAt < collector.intervalMs) continue;
-      const result = await section(() => collector.collect(run, info));
+      let result = await section(() => collector.collect(run, info));
       const takenAt = Date.now();
+      if (id === "status" && result.ok) {
+        const previous = last?.section.ok ? { takenAt: last.takenAt, data: last.section.data as StatusData } : null;
+        result = { ...result, data: withRates(previous, result.data as StatusData, takenAt) };
+      }
       this.publish({ extras: { ...this.state.extras, [id]: { takenAt, section: result } } });
       if (id === "replication" && result.ok) {
         this.publish({ events: this.record(this.tracker.observeReplication(result.data as never, takenAt)) });

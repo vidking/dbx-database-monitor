@@ -12,6 +12,8 @@
     lockWaits: "moduleLockWaits",
     metadataLocks: "moduleMetadataLocks",
     lockList: "lockList",
+    variables: "tabVariables",
+    status: "tabStatus",
   };
   const reasons: Record<UnavailableReason, MessageKey> = {
     unsupportedVersion: "reasonVersion",

@@ -1,0 +1,178 @@
+/**
+ * Monitors several connections at once: one controller per server, so errors,
+ * backoff and counters stay independent, and one shared limiter for DBX's cap
+ * on concurrent statements.
+ */
+import { createRunner } from "../adapters/registry";
+import type { HostConnection, QueryDataRequest, QueryDataResult } from "../host/dbx";
+import { MonitorController, type MonitorState } from "../monitor/controller";
+import { classifyError, errorMessage } from "../monitor/errors";
+import { Cancelled, Limiter } from "../monitor/limiter";
+import type { ExtraId, MonitorAdapter } from "../monitor/types";
+
+export interface ServerEntry {
+  connection: HostConnection;
+  adapter: MonitorAdapter;
+  controller: MonitorController;
+  state: MonitorState;
+  /** Waiting for DBX to answer the first statement, which may ask for consent. */
+  admitting: boolean;
+}
+
+export interface ManagerOptions {
+  queryData: (request: QueryDataRequest) => Promise<QueryDataResult>;
+  adapterFor: (dbType: string) => MonitorAdapter | null;
+  onChange: (entries: ServerEntry[]) => void;
+  /** Called once DBX has let a statement through for a connection. */
+  onAuthorized?: (connectionId: string) => void;
+  intervalMs: number;
+}
+
+const EMPTY: MonitorState = { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false };
+/** State changes arriving together are rendered once. */
+const NOTIFY_MS = 80;
+
+type Hold = "user" | "manual" | "hidden";
+
+export class ServerMonitorManager {
+  private readonly entries = new Map<string, ServerEntry>();
+  private readonly aborted = new WeakSet<ServerEntry>();
+  private readonly limiter = new Limiter();
+  private readonly holds = new Set<Hold>();
+  private admissions: Promise<void> = Promise.resolve();
+  private intervalMs: number;
+  private longQueryS = 60;
+  private extra: ExtraId | null = null;
+  private notifyTimer: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
+
+  constructor(private readonly options: ManagerOptions) {
+    this.intervalMs = options.intervalMs;
+  }
+
+  list(): ServerEntry[] {
+    return [...this.entries.values()];
+  }
+
+  /**
+   * Starts the given connections that are not running yet. Connections DBX has
+   * not authorised before are admitted one at a time, so that permission
+   * dialogs do not pile up.
+   */
+  start(connections: HostConnection[], authorized: ReadonlySet<string> = new Set()): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    const pending: Promise<void>[] = [];
+    for (const connection of connections) {
+      const adapter = this.options.adapterFor((connection.dbType ?? "").toLowerCase());
+      if (!adapter || this.entries.has(connection.id)) continue;
+      const entry = this.createEntry(connection, adapter);
+      this.entries.set(connection.id, entry);
+      const admit = () => this.admit(entry);
+      if (authorized.has(connection.id)) pending.push(admit());
+      else pending.push((this.admissions = this.admissions.then(admit)));
+    }
+    this.notify();
+    return Promise.all(pending).then(() => undefined);
+  }
+
+  stop(connectionId: string): void {
+    const entry = this.entries.get(connectionId);
+    if (!entry) return;
+    this.aborted.add(entry);
+    entry.controller.dispose();
+    this.entries.delete(connectionId);
+    this.notify();
+  }
+
+  stopAll(): void {
+    for (const id of [...this.entries.keys()]) this.stop(id);
+  }
+
+  dispose(): void {
+    this.stopAll();
+    this.disposed = true;
+    clearTimeout(this.notifyTimer);
+  }
+
+  hold(reason: Hold, on: boolean): void {
+    if (this.holds.has(reason) === on) return;
+    if (on) this.holds.add(reason);
+    else this.holds.delete(reason);
+    for (const entry of this.entries.values()) {
+      if (on) entry.controller.pause(reason);
+      else entry.controller.resume(reason);
+    }
+  }
+
+  refresh(): void {
+    for (const entry of this.entries.values()) if (!entry.admitting) void entry.controller.refresh();
+  }
+
+  setInterval(intervalMs: number): void {
+    this.intervalMs = intervalMs;
+    for (const entry of this.entries.values()) entry.controller.setInterval(intervalMs);
+  }
+
+  setLongQueryThreshold(seconds: number): void {
+    this.longQueryS = seconds;
+    for (const entry of this.entries.values()) entry.controller.setLongQueryThreshold(seconds);
+  }
+
+  /** The module every server samples while a consolidated view shows it. */
+  setActiveExtra(id: ExtraId | null): void {
+    this.extra = id;
+    for (const entry of this.entries.values()) entry.controller.setActiveExtra(id);
+  }
+
+  private createEntry(connection: HostConnection, adapter: MonitorAdapter): ServerEntry {
+    let entry: ServerEntry;
+    const run = createRunner(
+      (request) => this.limiter.run(() => this.options.queryData(request), () => this.aborted.has(entry)),
+      connection.id,
+      connection.database ?? "",
+    );
+    const controller = new MonitorController(adapter, run, this.intervalMs, (state) => {
+      entry.state = state;
+      this.notify();
+    });
+    entry = { connection, adapter, controller, state: EMPTY, admitting: true };
+    controller.setLongQueryThreshold(this.longQueryS);
+    if (this.extra) controller.setActiveExtra(this.extra);
+    for (const reason of this.holds) controller.pause(reason);
+    return entry;
+  }
+
+  private async admit(entry: ServerEntry): Promise<void> {
+    if (this.aborted.has(entry)) return;
+    try {
+      await this.limiter.run(
+        () => this.options.queryData({ connectionId: entry.connection.id, sql: "SELECT 1", maxRows: 1, timeoutMs: 10_000 }),
+        () => this.aborted.has(entry),
+      );
+      this.options.onAuthorized?.(entry.connection.id);
+    } catch (error) {
+      if (error instanceof Cancelled || this.aborted.has(entry)) return;
+      const kind = classifyError(error);
+      // A refusal is final; anything else is retried by the controller.
+      if (kind === "denied") {
+        entry.state = { ...EMPTY, error: { kind, message: errorMessage(error) } };
+        entry.admitting = false;
+        this.notify();
+        return;
+      }
+    }
+    if (this.aborted.has(entry)) return;
+    entry.admitting = false;
+    entry.controller.start();
+    this.notify();
+  }
+
+  private notify(): void {
+    if (this.notifyTimer !== undefined || this.disposed) return;
+    this.notifyTimer = setTimeout(() => {
+      this.notifyTimer = undefined;
+      // New objects, so views that compare by identity see the change.
+      this.options.onChange(this.list().map((entry) => ({ ...entry })));
+    }, NOTIFY_MS);
+  }
+}

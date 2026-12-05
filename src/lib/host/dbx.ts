@@ -35,6 +35,13 @@ export interface DbxPlugin {
   readonly capabilities: { dataApi?: boolean; [key: string]: unknown };
   queryData(request: QueryDataRequest): Promise<QueryDataResult>;
   getConnections(): Promise<HostConnection[]>;
+  copy?(text: string): Promise<unknown>;
+  /** Opens DBX's save dialog; resolves null when the user cancels. */
+  saveFile?(options: { fileName?: string; contentType?: string }, data: ArrayBuffer): Promise<unknown>;
+  storage?: {
+    get(key: string): Promise<unknown>;
+    set(key: string, value: unknown): Promise<unknown>;
+  };
   executeCommand(commandId: string, context?: Record<string, unknown>): Promise<{ error?: string }>;
   onContext(listener: (context: unknown) => void): () => void;
   workbench?: {

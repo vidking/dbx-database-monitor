@@ -1,14 +1,29 @@
 {
   "name": "Database Monitor",
-  "description": "Read-only server, session, query and lock monitoring for PostgreSQL, MySQL, MariaDB and Percona Server connections.",
+  "description": "Read-only Server Monitor for several PostgreSQL, MySQL, MariaDB and Percona Server connections at once: processes, variables, status, locks and events.",
   "icon": "assets/plugin.svg",
-  "tags": ["monitoring", "postgresql", "mysql", "mariadb", "percona", "observability"],
-  "permissions": ["host.data:read", "host.connections:read", "host.workbench"],
+  "tags": [
+    "monitoring",
+    "postgresql",
+    "mysql",
+    "mariadb",
+    "percona",
+    "observability"
+  ],
+  "permissions": [
+    "host.data:read",
+    "host.connections:read",
+    "host.workbench",
+    "host.storage"
+  ],
   "source": "https://github.com/vidking/dbx-database-monitor",
   "homepage": "https://github.com/vidking/dbx-database-monitor",
   "license": "MIT",
   "releaseNotes": "Adds MySQL, MariaDB and Percona Server: server overview, processes, InnoDB, transactions, locks and metadata locks, query analytics, event scheduler and replication. New timeline events for saturation, slow queries, deadlocks and replication.",
   "localizations": {
-    "zh-CN": { "name": "数据库监控", "description": "针对 PostgreSQL、MySQL、MariaDB 和 Percona Server 连接的只读服务器、会话、查询与锁监控。" }
+    "zh-CN": {
+      "name": "数据库监控",
+      "description": "针对 PostgreSQL、MySQL、MariaDB 和 Percona Server 连接的只读服务器、会话、查询与锁监控。"
+    }
   }
 }

@@ -1,7 +1,8 @@
 import { list, section, UnsupportedServerError } from "../../monitor/errors";
 import type { Lock, MetricSpec, MonitorAdapter, Overview, QueryRunner, ServerInfo, Session, Snapshot } from "../../monitor/types";
 import { toBool, toNumber, toText } from "../../monitor/value";
-import { capabilitiesQuery, locksQuery, MIN_SERVER_VERSION, MONITOR_TAG, overviewQuery, sessionsQuery } from "./queries";
+import { capabilitiesQuery, locksQuery, MIN_SERVER_VERSION, MONITOR_TAG, overviewQuery, sessionsQuery, settingsQuery, STATUS_COUNTERS, statusQuery } from "./queries";
+import { statusItem, variable } from "../../monitor/catalog";
 
 export const MAX_SESSION_ROWS = 1000;
 export const MAX_LOCK_ROWS = 1000;
@@ -103,6 +104,33 @@ export function parseLock(row: Row): Lock {
   };
 }
 
+export const VARIABLE_ROWS = 2000;
+
+export const parseSetting = (row: Row) => {
+  const name = toText(row.name);
+  if (name === null) return null;
+  const context = toText(row.context);
+  return variable(name, toText(row.setting), {
+    unit: toText(row.unit),
+    description: toText(row.short_desc),
+    defaultValue: toText(row.boot_val),
+    type: toText(row.vartype),
+    modifiable: context === null ? null : context !== "internal",
+  });
+};
+
+export function parseStatus(row: Row | undefined) {
+  if (!row) throw new Error("The server returned no statistics row");
+  return {
+    uptimeS: toNumber(row.uptime_s),
+    items: [
+      statusItem("uptime_s", toText(row.uptime_s), "gauge"),
+      statusItem("numbackends", toText(row.numbackends), "gauge"),
+      ...STATUS_COUNTERS.map((name) => statusItem(name, toText(row[name]), "counter")),
+    ],
+  };
+}
+
 const METRICS: MetricSpec[] = [
   { label: "tps", kind: "rate", keys: ["commits", "rollbacks"], digits: 1, chart: true },
   { label: "rollbacks", kind: "rate", keys: ["rollbacks"], digits: 1 },
@@ -116,7 +144,18 @@ export const postgresAdapter: MonitorAdapter = {
   engine: "postgres",
   dialect: "postgres",
   metrics: METRICS,
-  extras: {},
+  extras: {
+    variables: {
+      intervalMs: 300_000,
+      background: false,
+      collect: async (run) => list(await run(settingsQuery(), VARIABLE_ROWS), parseSetting),
+    },
+    status: {
+      intervalMs: 4_000,
+      background: false,
+      collect: async (run) => ({ data: parseStatus((await run(statusQuery(), 1)).rows[0]), truncated: false }),
+    },
+  },
 
   async detect(run: QueryRunner): Promise<ServerInfo> {
     return parseServerInfo((await run(capabilitiesQuery(), 1)).rows[0]);

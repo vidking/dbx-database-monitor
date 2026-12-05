@@ -5,19 +5,31 @@
   "name": "Database Monitor",
   "version": "0.2.0",
   "publisher": "vidking",
-  "description": "Read-only server, session, query and lock monitoring for PostgreSQL, MySQL, MariaDB and Percona Server connections.",
+  "description": "Read-only Server Monitor for several PostgreSQL, MySQL, MariaDB and Percona Server connections at once: processes, variables, status, locks and events.",
   "icon": "assets/plugin.svg",
   "source": "https://github.com/vidking/dbx-database-monitor",
   "homepage": "https://github.com/vidking/dbx-database-monitor",
-  "engines": { "host_api": "^1.4" },
-  "permissions": ["host.data:read", "host.connections:read", "host.workbench"],
-  "entrypoints": { "ui": { "root": "ui", "entry": "ui/index.html" } },
+  "engines": {
+    "host_api": "^1.4"
+  },
+  "permissions": [
+    "host.data:read",
+    "host.connections:read",
+    "host.workbench",
+    "host.storage"
+  ],
+  "entrypoints": {
+    "ui": {
+      "root": "ui",
+      "entry": "ui/index.html"
+    }
+  },
   "contributions": [
     {
       "type": "workbench",
       "id": "io.github.vidking.database-monitor.workbench",
-      "label": "Database Monitor",
-      "description": "Monitor the activity of a database server.",
+      "label": "Server Monitor",
+      "description": "Monitor several database servers at once.",
       "icon": "assets/plugin.svg"
     },
     {
@@ -26,7 +38,10 @@
       "label": "Database Monitor",
       "icon": "assets/plugin.svg",
       "menu": "connection",
-      "action": { "type": "open-workbench", "workbench": "io.github.vidking.database-monitor.workbench" }
+      "action": {
+        "type": "open-workbench",
+        "workbench": "io.github.vidking.database-monitor.workbench"
+      }
     },
     {
       "type": "command",
@@ -39,26 +54,77 @@
         "presentation": "panel",
         "instance_key": "monitor:{{connectionId}}"
       }
+    },
+    {
+      "type": "command",
+      "id": "io.github.vidking.database-monitor.open-server-monitor",
+      "label": "Server Monitor",
+      "icon": "assets/plugin.svg",
+      "action": {
+        "type": "open-workbench",
+        "workbench": "io.github.vidking.database-monitor.workbench",
+        "presentation": "tab",
+        "instance_key": "server-monitor"
+      }
+    },
+    {
+      "type": "menus",
+      "id": "io.github.vidking.database-monitor.menus",
+      "items": [
+        {
+          "location": "appToolbar",
+          "command": "io.github.vidking.database-monitor.open-server-monitor",
+          "group": "primary",
+          "order": 100,
+          "default_visible": true
+        },
+        {
+          "location": "appSidebar",
+          "command": "io.github.vidking.database-monitor.open-server-monitor",
+          "group": "primary",
+          "order": 100,
+          "default_visible": true
+        },
+        {
+          "location": "commandPalette",
+          "command": "io.github.vidking.database-monitor.open-server-monitor",
+          "group": "primary",
+          "order": 100
+        }
+      ]
     }
   ],
   "localizations": {
     "es": {
       "name": "Database Monitor",
-      "description": "Monitoreo de solo lectura de servidor, sesiones, consultas y bloqueos para conexiones PostgreSQL, MySQL, MariaDB y Percona Server.",
+      "description": "Monitor de servidores de solo lectura para varias conexiones PostgreSQL, MySQL, MariaDB y Percona Server a la vez: procesos, variables, estado, bloqueos y eventos.",
       "contributions": {
         "io.github.vidking.database-monitor.workbench": {
-          "label": "Database Monitor",
-          "description": "Monitorea la actividad de un servidor de base de datos."
+          "label": "Monitor de servidores",
+          "description": "Monitorea varios servidores de base de datos a la vez."
+        },
+        "io.github.vidking.database-monitor.open-server-monitor": {
+          "label": "Monitor de servidores"
         }
       }
     },
     "zh-CN": {
       "name": "数据库监控",
-      "description": "针对 PostgreSQL、MySQL、MariaDB 和 Percona Server 连接的只读服务器、会话、查询与锁监控。",
+      "description": "同时对多个 PostgreSQL、MySQL、MariaDB 和 Percona Server 连接进行只读服务器监控。",
       "contributions": {
-        "io.github.vidking.database-monitor.workbench": { "label": "数据库监控", "description": "监控数据库服务器的活动。" },
-        "io.github.vidking.database-monitor.connection-menu": { "label": "数据库监控" },
-        "io.github.vidking.database-monitor.open-dock": { "label": "数据库监控" }
+        "io.github.vidking.database-monitor.workbench": {
+          "label": "服务器监控",
+          "description": "同时监控多个数据库服务器。"
+        },
+        "io.github.vidking.database-monitor.connection-menu": {
+          "label": "数据库监控"
+        },
+        "io.github.vidking.database-monitor.open-dock": {
+          "label": "数据库监控"
+        },
+        "io.github.vidking.database-monitor.open-server-monitor": {
+          "label": "服务器监控"
+        }
       }
     }
   }

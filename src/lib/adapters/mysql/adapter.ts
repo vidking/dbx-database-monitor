@@ -2,6 +2,7 @@
  * MySQL, MariaDB and Percona Server. DBX reports all of them as "mysql", so the
  * product and version come from the server, and each optional source is probed.
  */
+import { statusItem, variable } from "../../monitor/catalog";
 import { classifyError, list, section, UnsupportedServerError } from "../../monitor/errors";
 import type {
   Lock,
@@ -65,6 +66,39 @@ async function probe(run: QueryRunner, sql: string): Promise<{ reason: Unavailab
 async function readVariables(run: QueryRunner, sql: string): Promise<Map<string, string>> {
   const result = await run(sql, 200);
   return new Map(result.rows.map((row) => [String(row.Variable_name).toLowerCase(), toText(row.Value) ?? ""]));
+}
+
+/** Server totals that only grow; every other value is shown without a rate. */
+const COUNTER =
+  /^(com_|handler_|bytes_|created_|select_|sort_|aborted_|table_locks_|ssl_(accepts|finished)|connections$|questions$|queries$|slow_queries$|innodb_(buffer_pool_(read|write)|data_(reads|writes|read|written|fsyncs)$|rows_|row_lock_(waits|time)$|deadlocks$|log_(writes|write_requests|waits)$|pages_(created|read|written)$|os_log_(written|fsyncs)$))/i;
+
+export const statusKind = (name: string) => (COUNTER.test(name) ? "counter" : "gauge");
+
+export async function collectStatus(run: QueryRunner) {
+  const result = await run(q.allStatusQuery(), q.VARIABLE_ROWS);
+  const items = result.rows.map((row) => {
+    const name = String(row.Variable_name);
+    return statusItem(name, toText(row.Value), statusKind(name));
+  });
+  const uptime = items.find((item) => item.name === "Uptime");
+  return { data: { uptimeS: toNumber(uptime?.value), items }, truncated: result.truncated };
+}
+
+export async function collectVariables(run: QueryRunner, info: ServerInfo) {
+  if (info.features.mariadb && info.versionNum >= 100100) {
+    return list(await run(q.mariaVariablesQuery(), q.VARIABLE_ROWS), (row) => {
+      const name = toText(row.name);
+      if (name === null) return null;
+      const readOnly = toText(row.read_only);
+      return variable(name, toText(row.value), {
+        description: toText(row.description) || null,
+        defaultValue: toText(row.default_value),
+        type: toText(row.type),
+        modifiable: readOnly === null ? null : !/^yes$/i.test(readOnly),
+      });
+    });
+  }
+  return list(await run(q.allVariablesQuery(), q.VARIABLE_ROWS), (row) => variable(String(row.Variable_name), toText(row.Value)));
 }
 
 async function detect(run: QueryRunner): Promise<ServerInfo> {
@@ -289,6 +323,8 @@ export const mysqlAdapter: MonitorAdapter = {
   },
 
   extras: {
+    variables: { intervalMs: 300_000, background: false, collect: collectVariables },
+    status: { intervalMs: 4_000, background: false, collect: collectStatus },
     replication: { intervalMs: 15_000, background: true, collect: sampleReplication },
     analytics: {
       intervalMs: 30_000,

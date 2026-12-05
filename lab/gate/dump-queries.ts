@@ -23,6 +23,13 @@ for (const dataLocks of [false, true]) {
   files[`mysql-lockWaits-${dataLocks}`] = mysql.lockWaitsQuery(dataLocks);
   files[`mysql-lockList-${dataLocks}`] = mysql.lockListQuery(dataLocks);
 }
+files.settings = postgres.settingsQuery();
+files.pgStatus = postgres.statusQuery();
+files["mysql-allStatus"] = mysql.allStatusQuery();
+files["mysql-allVariables"] = mysql.allVariablesQuery();
+files["mysql-mariaVariables"] = mysql.mariaVariablesQuery();
+files.probe = "SELECT 1";
+files["mysql-probe-admission"] = "SELECT 1";
 for (const statement of ["replica", "slave", "allSlaves"] as const) files[`mysql-replica-${statement}`] = mysql.replicaStatusQuery(statement);
 files["mysql-eventDefinition"] = mysql.eventDefinitionQuery("it's`;DROP", "x'\\");
 for (const [name, sql] of Object.entries(files)) writeFileSync(`${out}/${name}.sql`, sql);

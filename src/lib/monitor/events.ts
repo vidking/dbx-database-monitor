@@ -30,6 +30,10 @@ export type EventType =
 export type Evidence = "observed" | "inferred" | "counter";
 
 export interface MonitorEvent {
+  /** Set only in timelines that merge several servers. */
+  server?: string;
+  dialect?: "postgres" | "mysql";
+  key?: string;
   id: number;
   type: EventType;
   evidence: Evidence;
