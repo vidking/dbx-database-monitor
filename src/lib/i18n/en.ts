@@ -293,6 +293,7 @@ export const en = {
   pinned: "pinned",
   gone: "no longer observed",
   stale: "not current",
+  slowServer: "No answer for more than 10 seconds. Its rows are from the last successful sample.",
   resizeColumn: "Resize column",
   adminNote: "Cancel, kill and variable editing are not available: DBX offers plugins no authorised administrative API.",
   engineFamily: "Compare",

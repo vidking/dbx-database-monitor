@@ -12,6 +12,8 @@ export interface HistoryPoint {
 }
 
 export const HISTORY_LIMIT = 120;
+/** After this long without an answer, what is on screen is no longer current. */
+export const SLOW_CYCLE_MS = 10_000;
 export const SESSION_SERIES = ["active", "connections", "lockWaiting"] as const;
 
 export interface MonitorState {
@@ -26,9 +28,11 @@ export interface MonitorState {
   error: { kind: ErrorKind; message: string } | null;
   /** Set while a cycle is in flight. */
   sampling: boolean;
+  /** The cycle in flight has not answered for a while. */
+  slow: boolean;
 }
 
-const EMPTY: MonitorState = { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false };
+const EMPTY: MonitorState = { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false, slow: false };
 
 /**
  * Owns the sampling lifecycle of one connection. Switching connections means
@@ -121,6 +125,7 @@ export class MonitorController {
     this.publish({ sampling: true });
     // A disposed controller must not issue further statements mid-cycle.
     const run: QueryRunner = (sql, maxRows) => (this.disposed ? Promise.reject(new Error("Monitor disposed")) : this.run(sql, maxRows));
+    const slow = setTimeout(() => this.publish({ slow: true }), SLOW_CYCLE_MS);
     try {
       const info = this.state.info && !this.redetect ? this.state.info : await this.adapter.detect(run);
       this.redetect = false;
@@ -128,7 +133,7 @@ export class MonitorController {
       const snapshot = await this.adapter.sample(run, info, { includeLocks: this.includeLocks });
       this.accept(snapshot);
       await this.collectExtras(run, info);
-      this.publish({ sampling: false });
+      this.publish({ sampling: false, slow: false });
     } catch (error) {
       const kind = classifyError(error);
       // Rates across an outage would be misleading.
@@ -141,9 +146,11 @@ export class MonitorController {
       const events = outage ? this.record(this.tracker.lost(Date.now())) : this.state.events;
       // Access that was refused or revoked takes the data read with it.
       const forget: Partial<MonitorState> = kind === "denied" ? { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [] } : {};
-      this.publish({ sampling: false, error: { kind, message: errorMessage(error) }, events, ...forget });
+      this.publish({ sampling: false, slow: false, error: { kind, message: errorMessage(error) }, events, ...forget });
       if (kind === "denied" || kind === "unsupported") this.poller.pause("halted");
       throw error;
+    } finally {
+      clearTimeout(slow);
     }
   }
 

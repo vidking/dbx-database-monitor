@@ -28,7 +28,7 @@ export interface ManagerOptions {
   intervalMs: number;
 }
 
-const EMPTY: MonitorState = { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false };
+const EMPTY: MonitorState = { info: null, snapshot: null, metrics: null, history: [], extras: {}, events: [], error: null, sampling: false, slow: false };
 /** State changes arriving together are rendered once. */
 const NOTIFY_MS = 80;
 

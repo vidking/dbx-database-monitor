@@ -13,7 +13,7 @@ export interface ProcessRow {
   /** Estimated connection start, when the server reports the backend's age. */
   startedAt: number | null;
   session: Session;
-  /** False when the server's last cycle failed, so the row may be old. */
+  /** False when the server's last cycle failed or is overdue, so the row may be old. */
   fresh: boolean;
 }
 
@@ -28,7 +28,7 @@ export const sameProcess = (a: ProcessRow, b: ProcessRow) =>
 
 export function processRows(entries: ServerEntry[]): ProcessRow[] {
   return entries.flatMap((entry) => {
-    const { snapshot, info, error } = entry.state;
+    const { snapshot, info, error, slow } = entry.state;
     if (!snapshot?.sessions.ok) return [];
     return snapshot.sessions.data.map((session) => ({
       key: processKey(entry.connection.id, session),
@@ -38,7 +38,7 @@ export function processRows(entries: ServerEntry[]): ProcessRow[] {
       dialect: entry.adapter.dialect,
       startedAt: session.backendAgeS === null ? null : snapshot.takenAt - session.backendAgeS * 1000,
       session,
-      fresh: error === null,
+      fresh: error === null && !slow,
     }));
   });
 }
@@ -56,7 +56,7 @@ export function updatePins(pins: Pin[], rows: ProcessRow[], entries: ServerEntry
     if (match) return { row: match, gone: false };
     const state = entries.find((entry) => entry.connection.id === pin.row.connectionId)?.state;
     // A failed, truncated or stopped server says nothing about the session.
-    const complete = state && !state.error && state.snapshot?.sessions.ok && !state.snapshot.sessions.truncated;
+    const complete = state && !state.error && !state.slow && state.snapshot?.sessions.ok && !state.snapshot.sessions.truncated;
     if (complete) return { row: pin.row, gone: true };
     return pin.row.fresh ? { row: { ...pin.row, fresh: false }, gone: false } : pin;
   });

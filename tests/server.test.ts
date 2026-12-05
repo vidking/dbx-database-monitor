@@ -3,7 +3,7 @@ import { collectStatus, collectVariables } from "../src/lib/adapters/mysql/adapt
 import { adapterFor } from "../src/lib/adapters/registry";
 import type { QueryDataRequest, QueryDataResult } from "../src/lib/host/dbx";
 import { isSensitive, statusItem, withRates } from "../src/lib/monitor/catalog";
-import { MonitorController, type MonitorState } from "../src/lib/monitor/controller";
+import { MonitorController, SLOW_CYCLE_MS, type MonitorState } from "../src/lib/monitor/controller";
 import { Cancelled, Limiter } from "../src/lib/monitor/limiter";
 import type { QueryRunner, ServerInfo, Session, StatusData } from "../src/lib/monitor/types";
 import { compare } from "../src/lib/server/compare";
@@ -252,6 +252,22 @@ describe("revoked access", () => {
     const before = calls;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(calls).toBe(before);
+    controller.dispose();
+  });
+});
+
+describe("a server that does not answer", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is reported as overdue while the cycle is still waiting", async () => {
+    vi.useFakeTimers();
+    let state!: MonitorState;
+    const controller = new MonitorController(adapterFor("postgres")!, () => new Promise(() => {}), 1000, (next) => (state = next));
+    controller.start();
+    await vi.advanceTimersByTimeAsync(SLOW_CYCLE_MS - 100);
+    expect(state.slow).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(state).toMatchObject({ slow: true, sampling: true, error: null });
     controller.dispose();
   });
 });

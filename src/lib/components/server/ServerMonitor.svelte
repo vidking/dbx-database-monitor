@@ -228,6 +228,9 @@
         {#if entries.length === 0}
           <div class="empty">{t("pickAndStart")}</div>
         {:else if view === "processes"}
+          {#each entries.filter((entry) => entry.state.slow && !entry.state.error) as entry (entry.connection.id)}
+            <p class="notice">{t("serverError", { server: entry.connection.name, error: t("slowServer") })}</p>
+          {/each}
           {#each entries.filter((entry) => entry.state.error) as entry (entry.connection.id)}
             <p class="notice error">{t("serverError", { server: entry.connection.name, error: `${t(errorKeys[entry.state.error!.kind])} (${entry.state.error!.message})` })}</p>
           {/each}

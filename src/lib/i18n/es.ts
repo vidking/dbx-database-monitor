@@ -295,6 +295,7 @@ export const es: Messages = {
   pinned: "fijado",
   gone: "ya no se observa",
   stale: "no actualizado",
+  slowServer: "Sin respuesta desde hace más de 10 segundos. Sus filas son de la última muestra correcta.",
   resizeColumn: "Cambiar ancho de columna",
   adminNote: "Cancelar, terminar sesiones y editar variables no están disponibles: DBX no ofrece a los plugins una API administrativa autorizada.",
   engineFamily: "Comparar",
