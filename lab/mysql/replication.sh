@@ -6,14 +6,20 @@ case "${MYSQL_IMAGE:-}" in percona/*) export MYSQL_UID=1001 ;; esac
 docker compose --profile replication up -d --wait replica
 
 echo "CREATE USER IF NOT EXISTS lab_repl@'%' IDENTIFIED BY 'lab_only_password'; GRANT REPLICATION SLAVE ON *.* TO lab_repl@'%';" | sql db root
+# The replica needs the data as it was at the position it starts from.
+dump_flags='--single-transaction --databases lab'
+if is_mariadb; then dump_flags="$dump_flags --master-data=2"
+elif [[ $(echo 'SELECT VERSION()' | sql db root -N) == 8.4.* || $(echo 'SELECT VERSION()' | sql db root -N) == 9.* ]]; then dump_flags="$dump_flags --source-data=2"
+else dump_flags="$dump_flags --master-data=2"; fi
+dump=$(docker compose exec -T db sh -c 'tool=$(command -v mariadb-dump || command -v mysqldump); MYSQL_PWD=lab_only_password exec "$tool" -uroot '"$dump_flags")
+file=$(grep -m1 -o "_LOG_FILE='[^']*'" <<<"$dump" | cut -d"'" -f2)
+position=$(grep -m1 -o '_LOG_POS=[0-9]*' <<<"$dump" | cut -d= -f2)
+{ echo 'SET SESSION sql_log_bin=0;'; echo "$dump"; } | sql replica root
+
 if is_mariadb; then
-  read -r file position _ < <(echo 'SHOW MASTER STATUS' | sql db root -N)
   start="CHANGE MASTER TO MASTER_HOST='db', MASTER_USER='lab_repl', MASTER_PASSWORD='lab_only_password', MASTER_LOG_FILE='$file', MASTER_LOG_POS=$position; START SLAVE;"
 else
   version=$(echo 'SELECT VERSION()' | sql db root -N)
-  # 8.4 removed SHOW MASTER STATUS and CHANGE MASTER.
-  if [[ $version == 5.* || $version == 8.0.* ]]; then status='SHOW MASTER STATUS'; else status='SHOW BINARY LOG STATUS'; fi
-  read -r file position _ < <(echo "$status" | sql db root -N)
   if [[ $version == 5.* ]]; then
     start="CHANGE MASTER TO MASTER_HOST='db', MASTER_USER='lab_repl', MASTER_PASSWORD='lab_only_password', MASTER_LOG_FILE='$file', MASTER_LOG_POS=$position; START SLAVE;"
   else
@@ -24,4 +30,9 @@ echo "$start" | sql replica root
 # Replica-side copy of the monitoring user (it was created before the position).
 echo "CREATE USER IF NOT EXISTS lab_monitor@'%' IDENTIFIED BY 'lab_only_password'; GRANT PROCESS, REPLICATION CLIENT ON *.* TO lab_monitor@'%'; GRANT SELECT ON performance_schema.* TO lab_monitor@'%'; GRANT SELECT ON lab.* TO lab_monitor@'%';" | sql replica root
 if is_mariadb; then echo "GRANT SLAVE MONITOR ON *.* TO lab_monitor@'%';" | sql replica root 2>/dev/null || true; fi
+# Fail loudly instead of leaving a stopped replica behind.
+sleep 3
+status=$(echo 'SHOW SLAVE STATUS\G' | sql replica root 2>/dev/null || true)
+[[ -n $status ]] || status=$(echo 'SHOW REPLICA STATUS\G' | sql replica root)
+grep -qE '(Slave|Replica)_SQL_Running: Yes' <<<"$status" || { echo "Replica SQL thread is not running" >&2; exit 1; }
 echo "Replica running."
