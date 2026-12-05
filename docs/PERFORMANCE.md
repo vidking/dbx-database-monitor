@@ -81,10 +81,31 @@ The 30-minute run with 50 servers, in 5-minute windows:
 - With 100 servers: 20 558 cycles, 904 sessions listed, no failures and no
   timeouts. CPU was 45.8, 45.6 and 45.8 % and mean PSS 1063, 1070 and 1079 MB in
   the three 5-minute windows.
+
+### Frozen servers
+
+With 100 servers monitored, 5 were frozen with `docker pause` for 290 s — more
+than the 4 query slots DBX gives a workbench.
+
+| | Before | 20–120 s frozen | 130–290 s frozen |
+| --- | --- | --- | --- |
+| Statements/s per healthy server, mean of 20 (min) | 0.68 (0.67) | 0.65 (0.61) | 0.67 (0.65) |
+
+- Healthy servers: no failure and no timeout; interval at most 5.5 s.
+- Each frozen server: one timeout, then `Connection is not open` on the following
+  attempts (6–7 failed cycles). Their last figures stayed on screen, marked as
+  old, with the reason.
+- **They do not recover by themselves.** After the timeout DBX no longer treats
+  the connection as open, and a plugin cannot open connections. Unpausing the
+  servers changed nothing for 430 s. After reconnecting one in DBX, monitoring
+  resumed 4 s after returning to the monitor tab.
+
+### Other runs
+
 - A first 30-minute run with 50 servers was **discarded**: DBX exited after about
   17 minutes. No core dump and no out-of-memory record were found; the timing
   suggests it was closed from outside, which could not be confirmed.
 
 Pending: a 60-minute session, several connections to one server,
-a frozen server, recovery, SQL editor responsiveness, comparison with 0.3.0,
+SQL editor responsiveness, comparison with 0.3.0,
 MySQL-family servers and repeated runs.

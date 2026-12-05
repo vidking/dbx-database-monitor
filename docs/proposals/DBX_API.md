@@ -58,7 +58,9 @@ workbench session; an explicit "ask again" after a user gesture would help.
 
 A connection listed as `connected` can answer `queryData` with "Connection is not
 open". Proposal: make `connected` mean "queryData can use it", add a stable error
-code, and optionally a change event.
+code, and optionally a change event. Observed also after a query timeout: a server that
+stopped answering for a few minutes stays `Connection is not open` after it
+returns, until the user reconnects it ([measurements](../PERFORMANCE.md)).
 
 ## 6. Data query concurrency
 

@@ -383,7 +383,7 @@ export const en = {
   profileNote: "How often each kind of information is read",
   frequencies: "Frequencies",
   frequenciesNote: "Seconds. Nothing is read more often than the process list. 0 reads analytics, variables or events once, then only on request.",
-  staleSince: "No new sample since {time}.",
+  staleSince: "No new sample since {time}",
   hPercentiles: "Cycle p50 / p95 / p99",
   hTimeouts: "Timed-out statements",
   hRows: "Rows received",

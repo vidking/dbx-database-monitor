@@ -385,7 +385,7 @@ export const es: Messages = {
   profileNote: "Cada cuánto se lee cada tipo de información",
   frequencies: "Frecuencias",
   frequenciesNote: "Segundos. Nada se lee más a menudo que la lista de procesos. Con 0, analítica, variables o eventos se leen una vez y luego solo a petición.",
-  staleSince: "Sin muestra nueva desde las {time}.",
+  staleSince: "Sin muestra nueva desde las {time}",
   hPercentiles: "Ciclo p50 / p95 / p99",
   hTimeouts: "Sentencias que agotaron el tiempo",
   hRows: "Filas recibidas",
