@@ -142,10 +142,24 @@ Same session and conditions: 50 connections open, 10 or 50 of them monitored at
 - A 0.3.0 run with a loading spinner left on screen read 29 % at idle and was
   discarded. Check the idle figure before trusting a campaign.
 
+### SQL editor while monitoring
+
+Candidate `eeb69c1a…`. Time from `Ctrl+Enter` in DBX's SQL editor until a lab
+PostgreSQL server logs the statement, 40 runs per series, 1.7 s apart. It does
+not include drawing the result.
+
+| Series | seen | median | p95 | max |
+| --- | --- | --- | --- | --- |
+| no monitoring | 40/40 | 73 ms | 129 ms | 133 ms |
+| 51 servers monitored in the bottom panel, run 1 | 40/40 | 76 ms | 145 ms | 151 ms |
+| the same, run 2 | 40/40 | 75 ms | 131 ms | 150 ms |
+
+No difference beyond the spread between runs.
+
 ### Other runs
 
 - A first 30-minute run with 50 servers was **discarded**: DBX exited after about
   17 minutes. No core dump and no out-of-memory record were found; the timing
   suggests it was closed from outside, which could not be confirmed.
 
-Pending: a 60-minute session, SQL editor responsiveness, MySQL-family servers and repeated runs.
+Pending: a 60-minute session, MySQL-family servers and repeated runs.
