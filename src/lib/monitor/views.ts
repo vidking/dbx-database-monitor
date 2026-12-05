@@ -26,8 +26,16 @@ export function durationOf(session: Session): number | null {
   return session.state === "active" ? session.queryAgeS : session.stateAgeS;
 }
 
+/**
+ * Replication and server threads report themselves as active for as long as they
+ * live, even while they only wait: PostgreSQL's walsender, an idle MySQL applier.
+ */
+const SERVICE_TYPES = new Set(["walsender", "replication", "system"]);
+
+export const isRunningStatement = (session: Session) => session.state === "active" && !SERVICE_TYPES.has(session.backendType ?? "");
+
 export function isLongRunning(session: Session, thresholdS: number): boolean {
-  return session.state === "active" && session.queryAgeS !== null && session.queryAgeS >= thresholdS;
+  return isRunningStatement(session) && session.queryAgeS !== null && session.queryAgeS >= thresholdS;
 }
 
 export function isStaleIdleTransaction(session: Session, thresholdS: number): boolean {

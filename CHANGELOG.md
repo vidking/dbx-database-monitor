@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1 — unreleased
+
+- Adaptive scheduler: each collector has its own frequency, with Lightweight,
+  Balanced, Intensive and Custom profiles, limited concurrency, fair scheduling,
+  jitter and backoff after timeouts.
+- Stale data is marked, with the time of the last update.
+- Diagnostics export: cycles, failures, timeouts and latency percentiles.
+- Comparison view and replication peer column fixes; gone or stale pinned
+  processes are labelled.
+- Fix: replication and server threads (PostgreSQL walsender, idle MySQL-family
+  appliers) no longer count as running or long-running queries.
+- Samples are gathered before redrawing when several servers are monitored.
+
 ## 0.3.0 — unreleased
 
 - New adapters: SQL Server, Oracle, ClickHouse, SQLite, DuckDB, TiDB,

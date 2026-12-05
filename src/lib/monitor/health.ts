@@ -5,7 +5,7 @@
 import type { MonitorState } from "./controller";
 import { REPLICATION_LAG_S, SATURATION_RATIO } from "./events";
 import type { MonitorAdapter, Replication } from "./types";
-import { isLongRunning } from "./views";
+import { isLongRunning, isRunningStatement } from "./views";
 
 export type Level = "ok" | "warning" | "critical";
 
@@ -41,7 +41,7 @@ export function indicators(adapter: MonitorAdapter, state: MonitorState, longQue
   const use = overview?.clientConnections != null && overview.maxConnections ? overview.clientConnections / overview.maxConnections : null;
   const blocked = listed ? listed.filter((session) => session.blockedBy.length > 0).length : null;
   const long = listed ? listed.filter((session) => isLongRunning(session, longQueryS)).length : null;
-  const ages = listed?.filter((session) => session.state === "active" && session.queryAgeS !== null).map((session) => session.queryAgeS!) ?? null;
+  const ages = listed?.filter((session) => isRunningStatement(session) && session.queryAgeS !== null).map((session) => session.queryAgeS!) ?? null;
   const replication = state.extras.replication?.section;
   const lagging = replication?.ok ? replicationProblems(replication.data as Replication) : null;
   return [

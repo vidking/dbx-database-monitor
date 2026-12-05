@@ -27,6 +27,13 @@ describe("health", () => {
     expect(byId(indicators(postgresAdapter, state({ error: { kind: "closed", message: "x" } }), 60)).reachability).toEqual([0, "critical"]);
   });
 
+  it("does not take replication or server threads for running queries", () => {
+    const base = state();
+    const threads = ["walsender", "replication", "system"].map((backendType, index) => session({ pid: index + 1, state: "active", queryAgeS: 9000, backendType }));
+    const result = byId(indicators(postgresAdapter, { ...base, snapshot: { ...base.snapshot!, sessions: { ok: true, truncated: false, data: threads } } }, 60));
+    expect([result.longQueries, result.longest]).toEqual([[0, "ok"], [null, null]]);
+  });
+
   it("judges no sessions for a file database", () => {
     expect(byId(indicators(sqliteAdapter, state(), 60)).blocked).toEqual([null, null]);
   });

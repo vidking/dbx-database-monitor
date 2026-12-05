@@ -8,6 +8,7 @@
  */
 import { restarted, delta, type CounterSample } from "./rates";
 import { compareIds } from "./ids";
+import { isRunningStatement } from "./views";
 import type { Replication, Session, SessionId, Snapshot } from "./types";
 
 export type EventType =
@@ -194,7 +195,7 @@ export class EventTracker {
       if (!before && !baseline && !monitor && !session.statementOnly) emit("session_started", "observed");
 
       let query: Tracked["query"] = null;
-      if (session.state === "active" && !session.restricted && !session.isMonitor) {
+      if (isRunningStatement(session) && !session.restricted && !session.isMonitor) {
         const start = startOf(at, session.queryAgeS);
         const previous = before?.query ?? null;
         const continued =
