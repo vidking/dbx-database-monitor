@@ -3,9 +3,9 @@
   "manifest_version": 1,
   "id": "io.github.vidking.database-monitor",
   "name": "Database Monitor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "vidking",
-  "description": "Read-only Server Monitor for several PostgreSQL, MySQL, MariaDB and Percona Server connections at once: processes, variables, status, locks and events.",
+  "description": "Read-only Server Monitor for several database connections at once: PostgreSQL, MySQL, MariaDB, Percona, SQL Server, Oracle, ClickHouse and more.",
   "icon": "assets/plugin.svg",
   "source": "https://github.com/vidking/dbx-database-monitor",
   "homepage": "https://github.com/vidking/dbx-database-monitor",
@@ -97,7 +97,7 @@
   "localizations": {
     "es": {
       "name": "Database Monitor",
-      "description": "Monitor de servidores de solo lectura para varias conexiones PostgreSQL, MySQL, MariaDB y Percona Server a la vez: procesos, variables, estado, bloqueos y eventos.",
+      "description": "Monitor de servidores de solo lectura para varias conexiones a la vez: PostgreSQL, MySQL, MariaDB, Percona, SQL Server, Oracle, ClickHouse y más.",
       "contributions": {
         "io.github.vidking.database-monitor.workbench": {
           "label": "Monitor de servidores",
@@ -110,7 +110,7 @@
     },
     "zh-CN": {
       "name": "数据库监控",
-      "description": "同时对多个 PostgreSQL、MySQL、MariaDB 和 Percona Server 连接进行只读服务器监控。",
+      "description": "同时对多个数据库连接进行只读服务器监控：PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、ClickHouse 等。",
       "contributions": {
         "io.github.vidking.database-monitor.workbench": {
           "label": "服务器监控",
