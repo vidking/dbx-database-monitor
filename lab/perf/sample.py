@@ -69,9 +69,14 @@ if not before:
     sys.exit("No process found for that data directory")
 end = before_at + seconds
 rows = []
+died = False
 while time.monotonic() < end:
     time.sleep(interval)
     now, current = snapshot()
+    # A run with a vanished instance is not a measurement: never average zeros in.
+    if not any(MARK in read(f"/proc/{pid}/environ").split(b"\0") for pid, _ in current):
+        died = True
+        break
     # A process that appeared in between contributes the time it has used so far.
     used = sum(ticks - before.get(key, 0) for key, ticks in current.items())
     sizes = [memory(pid) for pid, _ in current]
@@ -90,6 +95,8 @@ def rank(values, p):
     return ordered[max(0, min(len(ordered) - 1, -(-p * len(ordered) // 100) - 1))]
 
 
+if died:
+    sys.exit(f"DBX exited after {len(rows)} samples: run is invalid (partial data in {out})")
 cpu, pss, rss = ([row[i] for row in rows] for i in (2, 3, 4))
 print(f"samples={len(rows)} cpu_mean={sum(cpu) / len(cpu):.2f} cpu_p95={rank(cpu, 95):.2f} "
       f"pss_mean={sum(pss) / len(pss):.1f} pss_first={pss[0]:.1f} pss_last={pss[-1]:.1f} rss_mean={sum(rss) / len(rss):.1f}")
