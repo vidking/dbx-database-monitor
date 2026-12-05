@@ -305,6 +305,7 @@ async function sampleReplication(run: QueryRunner, info: ServerInfo): Promise<{ 
 
 export const mysqlAdapter: MonitorAdapter = {
   engine: "mysql",
+  visibilityHint: "needsProcess",
   dialect: "mysql",
   errorCounters: ["Aborted_connects", "Aborted_clients", "deadlocks", "Slow_queries"],
   metrics: [...GLOBAL_METRICS, ...INNODB_METRICS],

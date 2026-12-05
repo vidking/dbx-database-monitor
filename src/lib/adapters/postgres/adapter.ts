@@ -205,6 +205,7 @@ const METRICS: MetricSpec[] = [
 
 export const postgresAdapter: MonitorAdapter = {
   engine: "postgres",
+  visibilityHint: "needsStats",
   dialect: "postgres",
   errorCounters: ["rollbacks", "deadlocks"],
   metrics: METRICS,

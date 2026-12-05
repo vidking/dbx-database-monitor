@@ -1,4 +1,7 @@
-/** Local preferences, kept with DBX's plugin storage. Never holds server data. */
+/**
+ * Local preferences, kept with DBX's plugin storage. Never holds server data,
+ * and nothing about permissions: whether a connection may be read is DBX's to say.
+ */
 export interface Preferences {
   favorites: string[];
   /** Monitoring groups of this plugin; DBX does not share its own. */
@@ -6,8 +9,6 @@ export interface Preferences {
   intervalS: number;
   hiddenColumns: string[];
   columnWidths: Record<string, number>;
-  /** Connections DBX has already let through, to skip the one-at-a-time admission. */
-  authorized: string[];
 }
 
 export const DEFAULTS: Preferences = {
@@ -16,7 +17,6 @@ export const DEFAULTS: Preferences = {
   intervalS: 5,
   hiddenColumns: ["session", "schema", "cpu"],
   columnWidths: {},
-  authorized: [],
 };
 
 export const MIN_INTERVAL_S = 1;
@@ -36,6 +36,5 @@ export function parsePreferences(stored: unknown): Preferences {
     intervalS: typeof value.intervalS === "number" ? clampInterval(value.intervalS) : DEFAULTS.intervalS,
     hiddenColumns: Array.isArray(value.hiddenColumns) ? strings(value.hiddenColumns) : [...DEFAULTS.hiddenColumns],
     columnWidths: Object.fromEntries(Object.entries(record(value.columnWidths)).filter((entry): entry is [string, number] => typeof entry[1] === "number")),
-    authorized: strings(value.authorized),
   };
 }

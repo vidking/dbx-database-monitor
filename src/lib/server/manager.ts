@@ -23,8 +23,6 @@ export interface ManagerOptions {
   queryData: (request: QueryDataRequest) => Promise<QueryDataResult>;
   adapterFor: (dbType: string) => MonitorAdapter | null;
   onChange: (entries: ServerEntry[]) => void;
-  /** Called once DBX has let a statement through for a connection. */
-  onAuthorized?: (connectionId: string) => void;
   intervalMs: number;
 }
 
@@ -40,6 +38,11 @@ export class ServerMonitorManager {
   private readonly limiter = new Limiter();
   private readonly holds = new Set<Hold>();
   private admissions: Promise<void> = Promise.resolve();
+  /**
+   * Connections DBX has let through since this monitor opened. Only used to skip
+   * the one-at-a-time admission; never stored, and forgotten on refusal.
+   */
+  private readonly admitted = new Set<string>();
   private intervalMs: number;
   private longQueryS = 60;
   private extra: ExtraId | null = null;
@@ -59,7 +62,7 @@ export class ServerMonitorManager {
    * not authorised before are admitted one at a time, so that permission
    * dialogs do not pile up.
    */
-  start(connections: HostConnection[], authorized: ReadonlySet<string> = new Set()): Promise<void> {
+  start(connections: HostConnection[]): Promise<void> {
     if (this.disposed) return Promise.resolve();
     const pending: Promise<void>[] = [];
     for (const connection of connections) {
@@ -68,7 +71,7 @@ export class ServerMonitorManager {
       const entry = this.createEntry(connection, adapter);
       this.entries.set(connection.id, entry);
       const admit = () => this.admit(entry);
-      if (authorized.has(connection.id)) pending.push(admit());
+      if (this.admitted.has(connection.id)) pending.push(admit());
       else pending.push((this.admissions = this.admissions.then(admit)));
     }
     this.notify();
@@ -137,6 +140,7 @@ export class ServerMonitorManager {
     const controller = new MonitorController(adapter, run, this.intervalMs, (state) => {
       entry.state = state;
       entry.adapter = controller.adapter;
+      if (state.error?.kind === "denied") this.admitted.delete(connection.id);
       this.notify();
     });
     entry = { connection, adapter, controller, state: EMPTY, admitting: true };
@@ -153,12 +157,13 @@ export class ServerMonitorManager {
         () => this.options.queryData({ connectionId: entry.connection.id, sql: "SELECT 1", maxRows: 1, timeoutMs: 10_000 }),
         () => this.aborted.has(entry),
       );
-      this.options.onAuthorized?.(entry.connection.id);
+      this.admitted.add(entry.connection.id);
     } catch (error) {
       if (error instanceof Cancelled || this.aborted.has(entry)) return;
       const kind = classifyError(error);
       // A refusal is final; anything else is retried by the controller.
       if (kind === "denied") {
+        this.admitted.delete(entry.connection.id);
         entry.state = { ...EMPTY, error: { kind, message: errorMessage(error) } };
         entry.admitting = false;
         this.notify();

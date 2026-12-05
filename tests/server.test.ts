@@ -210,7 +210,7 @@ describe("server monitor manager", () => {
   it("stops querying a deselected server", async () => {
     vi.useFakeTimers();
     const { manager, sent } = setup(async () => Promise.reject(new Error("Connection is not open")));
-    await manager.start([connection("a")], new Set(["a"]));
+    await manager.start([connection("a")]);
     await vi.advanceTimersByTimeAsync(200);
     manager.stop("a");
     const count = sent.length;
@@ -299,9 +299,14 @@ describe("many servers", () => {
       intervalMs: 1000,
     });
     const connections = Array.from({ length: 100 }, (_, index) => ({ id: `c${index}`, name: `c${index}`, dbType: index % 2 ? "mysql" : "postgres" }));
-    void manager.start(connections, new Set(connections.map((item) => item.id)));
+    // First admitted one at a time; restarted ones are admitted together.
+    void manager.start(connections);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(perServer.size).toBe(100);
+    manager.stopAll();
+    await vi.advanceTimersByTimeAsync(100);
+    void manager.start(connections);
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(peak).toBe(4);
     expect(overlapped).toBe(false);
     manager.dispose();

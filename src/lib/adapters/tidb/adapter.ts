@@ -123,6 +123,7 @@ export function overviewOf(sessions: Session[], uptimeS: number | null, maxConne
 
 export const tidbAdapter: MonitorAdapter = {
   engine: "tidb",
+  visibilityHint: "needsProcess",
   dialect: "mysql",
   metrics: [],
   notes: { analytics: "analyticsNoteTidb" },

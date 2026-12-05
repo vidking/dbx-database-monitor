@@ -141,6 +141,7 @@ const METRICS: MetricSpec[] = [
 
 export const sqlserverAdapter: MonitorAdapter = {
   engine: "sqlserver",
+  visibilityHint: "grantSqlserver",
   dialect: "sqlserver",
   errorCounters: ["deadlocks"],
   metrics: METRICS,

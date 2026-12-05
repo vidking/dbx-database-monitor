@@ -89,6 +89,7 @@ export function overviewOf(sessions: Session[], complete: boolean): Overview {
 
 export const cockroachAdapter: MonitorAdapter = {
   engine: "cockroach",
+  visibilityHint: "needsViewActivity",
   dialect: "postgres",
   metrics: [],
   omitTabs: ["transactions", "locks", "waits"],

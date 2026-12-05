@@ -86,7 +86,7 @@
   function start() {
     paused = false;
     manager?.hold("user", false);
-    void manager?.start(startable, new Set(prefs.authorized));
+    void manager?.start(startable);
   }
 
   /** Deselected servers stop being queried at once. */
@@ -154,9 +154,6 @@
       queryData: (request) => plugin.queryData(request),
       adapterFor,
       onChange: (next) => (entries = next),
-      onAuthorized: (id) => {
-        if (!prefs.authorized.includes(id)) savePrefs({ authorized: [...prefs.authorized, id] });
-      },
       intervalMs: prefs.intervalS * 1000,
     });
     manager = instance;
@@ -237,7 +234,7 @@
             <p class="notice error">{t("serverError", { server: entry.connection.name, error: `${t(errorKeys[entry.state.error!.kind])} (${entry.state.error!.message})` })}</p>
           {/each}
           {#each entries.filter((entry) => entry.state.info && !entry.state.info.canReadAllStats) as entry (entry.connection.id)}
-            <p class="notice">{t("serverError", { server: entry.connection.name, error: t(entry.adapter.dialect === "mysql" ? "needsProcess" : "needsStats") })}</p>
+            <p class="notice">{t("serverError", { server: entry.connection.name, error: t(entry.adapter.visibilityHint ?? "partialVisibility") })}</p>
           {/each}
           {#each entries.filter((entry) => entry.adapter.sessionless) as entry (entry.connection.id)}
             <p class="notice">{t("serverError", { server: entry.connection.name, error: t("noServerSessions") })}</p>

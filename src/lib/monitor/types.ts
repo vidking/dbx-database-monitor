@@ -266,6 +266,8 @@ export interface MonitorAdapter {
   readonly warning?: MessageKey;
   /** Overview values that count failures since the server started, by raw key. */
   readonly errorCounters?: readonly string[];
+  /** What to say when the user's privileges hide part of the server. */
+  readonly visibilityHint?: MessageKey;
   readonly metrics: MetricSpec[];
   readonly extras: { [K in ExtraId]?: ExtraCollector<K> };
   detect(run: QueryRunner): Promise<ServerInfo>;

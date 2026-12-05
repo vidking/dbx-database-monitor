@@ -26,7 +26,6 @@
   let byId = $derived(new Map(entries.map((entry) => [entry.connection.id, entry])));
   let engines = $derived([...new Set(connections.map(typeOf))].sort());
   let favorites = $derived(new Set(prefs.favorites));
-  let authorized = $derived(new Set(prefs.authorized));
   let chosen = $derived(new Set(selected));
 
   function inState(connection: HostConnection): boolean {
@@ -38,6 +37,8 @@
         return connection.connected === false;
       case "monitoring":
         return entry !== undefined;
+      case "favorites":
+        return favorites.has(connection.id);
       case "error":
         return Boolean(entry?.state.error);
       default:
@@ -108,6 +109,7 @@
       <option value="closed">{t("stateClosed")}</option>
       <option value="monitoring">{t("stateMonitoring")}</option>
       <option value="error">{t("stateError")}</option>
+      <option value="favorites">{t("favorites")}</option>
     </select>
     <select aria-label={t("groupBy")} bind:value={groupBy}>
       <option value="none">{t("groupNone")}</option>
@@ -116,7 +118,7 @@
     </select>
   </div>
   <div class="actions">
-    <button type="button" onclick={() => (selected = connections.filter(eligible).map((item) => item.id))}>{t("selectEligible")}</button>
+    <button type="button" onclick={() => (selected = [...new Set([...selected, ...visible.filter(eligible).map((item) => item.id)])])}>{t("selectEligible")}</button>
     <button type="button" disabled={selected.length === 0} onclick={() => (selected = [])}>{t("clearSelection")}</button>
     <button type="button" onclick={onrefresh}>{t("refreshList")}</button>
   </div>
@@ -151,7 +153,7 @@
             {:else}
               {entry?.state.info ? `${entry.state.info.vendor} ${entry.state.info.version}` : typeOf(connection)}
               {#if entry?.admitting} · {t("admitting")}{:else if entry?.state.error} · {t("stateError")}{:else if entry} · {t("stateMonitoring")}{/if}
-              {#if connection.connected === false} · {t("openInDbx")}{:else if !entry && authorized.has(connection.id)} · {t("authorizedBefore")}{/if}
+              {#if connection.connected === false} · {t("openInDbx")}{/if}
             {/if}
           </div>
         </div>
@@ -168,7 +170,7 @@
 <style>
   .explorer { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; padding: 8px; }
   .filters, .actions { display: flex; flex-wrap: wrap; gap: 4px; }
-  .filters select { flex: 1; min-width: 0; }
+  .filters select { flex: 1 1 110px; min-width: 0; }
   .list { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; }
   .group { display: flex; align-items: center; gap: 8px; padding: 6px 0 2px; }
   .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 3px 0; border-bottom: 1px solid var(--dm-border); }
