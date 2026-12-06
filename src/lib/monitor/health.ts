@@ -9,7 +9,27 @@ import { isLongRunning, isRunningStatement } from "./views";
 
 export type Level = "ok" | "warning" | "critical";
 
+/** Why a server is or is not being read; one of these always applies once monitoring started. */
+export type Reachability = "healthy" | "stale" | "denied" | "revoked" | "closed" | "timeout" | "privileges" | "unsupported" | "unavailable";
+
+/**
+ * The refusal code is the same whether the user declined or revoked access
+ * later; having read data before is what tells them apart.
+ */
+export function reachability(state: MonitorState): Reachability | null {
+  const error = state.error;
+  if (error) {
+    if (error.kind === "denied") return state.diagnostics.lastSuccessAt === null ? "denied" : "revoked";
+    if (error.kind === "closed" || error.kind === "timeout" || error.kind === "unsupported") return error.kind;
+    return error.kind === "permission" ? "privileges" : "unavailable";
+  }
+  if (state.diagnostics.lastSuccessAt === null) return null;
+  return state.slow ? "stale" : "healthy";
+}
+
 export interface Indicator {
+  /** Only for the reachability indicator. */
+  status?: Reachability | null;
   id: "reachability" | "connectionUse" | "blocked" | "longQueries" | "longest" | "idleInTx" | "replication";
   /** Null when the engine or the user's privileges do not provide it. */
   value: number | null;
@@ -37,7 +57,8 @@ export function indicators(adapter: MonitorAdapter, state: MonitorState, longQue
   const sessions = state.snapshot?.sessions.ok ? state.snapshot.sessions.data.filter((session) => !session.isMonitor) : null;
   // A sessionless engine has no sessions to judge.
   const listed = adapter.sessionless ? null : sessions;
-  const reachable = state.error ? 0 : state.diagnostics.lastSuccessAt === null ? null : 1;
+  const status = reachability(state);
+  const reachable = status === null ? null : status === "healthy" || status === "stale" ? 1 : 0;
   const use = overview?.clientConnections != null && overview.maxConnections ? overview.clientConnections / overview.maxConnections : null;
   const blocked = listed ? listed.filter((session) => session.blockedBy.length > 0).length : null;
   const long = listed ? listed.filter((session) => isLongRunning(session, longQueryS)).length : null;
@@ -45,7 +66,7 @@ export function indicators(adapter: MonitorAdapter, state: MonitorState, longQue
   const replication = state.extras.replication?.section;
   const lagging = replication?.ok ? replicationProblems(replication.data as Replication) : null;
   return [
-    { id: "reachability", value: reachable, level: level(reachable, (v) => (v === 1 && !state.slow ? "ok" : v === 1 ? "warning" : "critical")) },
+    { id: "reachability", status, value: reachable, level: status === null ? null : status === "healthy" ? "ok" : status === "stale" ? "warning" : "critical" },
     { id: "connectionUse", value: use, level: level(use, (v) => (v >= SATURATION_RATIO ? "critical" : "ok")) },
     { id: "blocked", value: blocked, level: level(blocked, (v) => (v > 0 ? "critical" : "ok")) },
     { id: "longQueries", value: long, level: level(long, (v) => (v > 0 ? "warning" : "ok")) },

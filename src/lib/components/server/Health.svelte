@@ -2,7 +2,7 @@
   import type { DbxPlugin } from "../../host/dbx";
   import type { MessageKey, Translate } from "../../i18n";
   import { formatDuration, formatNumber, formatPercent, UNAVAILABLE } from "../../monitor/format";
-  import { errorCounters, indicators, percentile, type Indicator } from "../../monitor/health";
+  import { errorCounters, indicators, percentile, type Indicator, type Reachability } from "../../monitor/health";
   import { toJson } from "../../server/export";
   import { saveText } from "./save";
   import type { ServerEntry } from "../../server/manager";
@@ -25,9 +25,14 @@
     replication: "hReplication",
   };
 
+  const reasons: Record<Reachability, MessageKey> = {
+    healthy: "hAnswering", stale: "hStale", denied: "hDenied", revoked: "hRevoked", closed: "hClosed",
+    timeout: "hTimeout", privileges: "hPrivileges", unsupported: "hUnsupported", unavailable: "hServerDown",
+  };
+
   function shown(item: Indicator): string {
     if (item.value === null) return UNAVAILABLE;
-    if (item.id === "reachability") return t(item.value === 1 ? "hAnswering" : "hFailing");
+    if (item.id === "reachability") return item.status ? t(reasons[item.status]) : UNAVAILABLE;
     if (item.id === "connectionUse") return formatPercent(item.value);
     if (item.id === "longest") return formatDuration(item.value);
     return formatNumber(item.value);
