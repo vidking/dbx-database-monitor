@@ -76,8 +76,52 @@ rows marked "final" ran on the SHA above.
 | --- | --- | --- | --- |
 | R-5 | Plugin | The R-2 label was cut and hid the server name | Fixed, re-run |
 | R-6 | Plugin | Revoking access left that server's pinned processes, with their SQL, on screen | Fixed, re-run |
-| R-7 | Plugin | Health says "Not answering" for a server whose access was revoked | Open |
+| R-7 | Plugin | Health says "Not answering" for a server whose access was revoked | Fixed, verified in DBX (see operational validation) |
 
 Not repeated for 0.3.1 in this run: Percona, SQLite, exports, copy row, detail
 tabs other than overview and replication, themes, English/Spanish switch, bottom
 panel, load campaigns. MySQL-family load campaigns have never been run.
+
+## 0.3.1 final package (2026-12-06)
+
+Package `io.github.vidking.database-monitor-0.3.1-universal.dbxp`, SHA-256
+`e1fc3114db64741ecad40d2c756a02923c471616f758f54dd5af7a3409956329`, built from
+commit `475c177` (rebuilt from that commit with the same hash).
+
+Three kinds of evidence are kept apart:
+
+| Kind | What it covers | State |
+| --- | --- | --- |
+| Lab certification | Unit and lab suites, CI matrix, read-only gate | 149 tests pass, 29 lab tests need their servers; CI green on the previous commit, to be re-checked on this one |
+| Native certification | Plugin inside DBX Desktop 0.6.77 against lab servers | The 0.3.1 candidate section above; R-7 added below |
+| Real operational validation | Plugin inside the user's own DBX, one connection, passive reading | One MariaDB 11.8.8 server, below. Nothing else was touched |
+
+### Real operational validation, one MariaDB server
+
+Observation only: no load, locks, transactions, KILL, DDL, DML or setting
+changes. Access was granted to this one connection. Server names, addresses,
+users, SQL and screenshots are not kept in the repository.
+
+| Check | Result |
+| --- | --- |
+| Install of the final package over the previous one, same Plugin ID | PASS, existing grants kept |
+| Nothing queried before starting; one consent for the one connection | PASS |
+| Process list against DBX's own: ids, users, hosts, databases, commands and times | PASS; the native list also shows its own `SHOW FULL PROCESSLIST` session, which the monitor hides as its own |
+| Sessions, processes, active queries, transactions, locks, wait events, InnoDB, replication, event scheduler | PASS (all idle, no locks; Performance Schema is off, and the panels say so instead of showing zeros) |
+| Variables, status, overview, health, event timeline | PASS |
+| Pin, sort, text filter | PASS |
+| Cycles 107, failures 0, effective interval 4.9 s on Balanced, p50 177 ms, p99 635 ms | PASS |
+| R-7: after revoking the grant Health says "Access revoked", other indicators show "—" | PASS |
+| Grant restored through the consent dialog; Health back to "Answering" | PASS |
+
+Not run: profile switch (Lightweight, Intensive, Custom), auto-refresh off,
+export, English interface, simultaneous servers, a replica or a Percona server.
+No statement log was read on the server, so the plugin's own statements were not
+counted from the server side here.
+
+Findings:
+
+| Id | Where | Finding | State |
+| --- | --- | --- | --- |
+| R-8 | Engine | MariaDB 11.8 no longer reports `Innodb_rows_*`; the row rates show "—" | As designed: unavailable is "—" |
+| R-9 | DBX | The plugin file chooser opens on the desktop, not on the display the automation drives | Test method only |
