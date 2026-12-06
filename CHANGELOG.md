@@ -15,6 +15,10 @@
 - Preferences kept by older versions, including the old list of authorised
   connections, are removed from storage.
 - Truncated process list cells show their full text on hover.
+- Fix: revoking or denying access to a server also discards its pinned
+  processes, which kept a copy of the session and its SQL on screen.
+- A gone or stale pinned process is labelled in the State column; the label no
+  longer hides the server name.
 
 ## 0.3.0 — unreleased
 

@@ -63,6 +63,15 @@ describe("consolidated process list", () => {
     expect(updatePins(pins, [], [empty])[0]!.gone).toBe(true);
   });
 
+  it("discards the pins of a server whose access is denied, gone ones too", () => {
+    const a = entry("a", [session(1)]);
+    const b = entry("b", [session(2)]);
+    const [first, second] = processRows([a, b]);
+    const pins: Pin[] = [{ row: first!, gone: false }, { row: first!, gone: true }, { row: second!, gone: false }];
+    const revoked = { ...a, state: { ...a.state, snapshot: null, error: { kind: "denied" as const, message: "revoked" } } };
+    expect(updatePins(pins, processRows([revoked, b]), [revoked, b]).map((pin) => pin.row.connectionId)).toEqual(["b"]);
+  });
+
   it("does not take a reused process id for the pinned session", () => {
     const original = entry("a", [session(1, { backendAgeS: 50 })]);
     const pins: Pin[] = [{ row: processRows([original])[0]!, gone: false }];

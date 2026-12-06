@@ -51,7 +51,9 @@ export interface Pin {
 }
 
 export function updatePins(pins: Pin[], rows: ProcessRow[], entries: ServerEntry[]): Pin[] {
-  return pins.map((pin) => {
+  // A pin is a copy of a server's data: it goes when access is denied or revoked.
+  const denied = new Set(entries.filter((entry) => entry.state.error?.kind === "denied").map((entry) => entry.connection.id));
+  return pins.filter((pin) => !denied.has(pin.row.connectionId)).map((pin) => {
     if (pin.gone) return pin;
     const match = rows.find((row) => sameProcess(pin.row, row));
     if (match) return { row: match, gone: false };

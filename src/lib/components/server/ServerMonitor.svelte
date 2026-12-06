@@ -10,7 +10,7 @@
   import { clampSeconds, COLLECTORS, isStale, LIMITS, MAX_INTERVAL_S, PROFILE_IDS, resolveIntervals, type CollectorId, type ProfileId } from "../../monitor/schedule";
   import { ServerMonitorManager, type ServerEntry } from "../../server/manager";
   import { DEFAULTS, hasRetiredKeys, parsePreferences, type Preferences } from "../../server/prefs";
-  import type { Pin } from "../../server/processes";
+  import { processRows, updatePins, type Pin } from "../../server/processes";
   import MonitorView from "../MonitorView.svelte";
   import Timeline from "../Timeline.svelte";
   import Comparison from "./Comparison.svelte";
@@ -71,6 +71,12 @@
   let longQueryS = $state(60);
   let explorer = $state(true);
   let hostError = $state("");
+
+  // Here and not in the process list: revoked data must go whatever view is open.
+  $effect(() => {
+    const next = updatePins(pins, processRows(entries), entries);
+    if (next.length !== pins.length || next.some((pin, index) => pin.row !== pins[index]!.row || pin.gone !== pins[index]!.gone)) pins = next;
+  });
 
   let storage = $derived(plugin.capabilities.storage !== false ? plugin.storage : undefined);
   let running = $derived(new Set(entries.map((entry) => entry.connection.id)));

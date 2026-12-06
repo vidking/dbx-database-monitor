@@ -8,7 +8,7 @@
   import { toCsv, toJson } from "../../server/export";
   import type { ServerEntry } from "../../server/manager";
   import type { Preferences } from "../../server/prefs";
-  import { cell, choices, NO_FILTER, processRows, sameProcess, selectProcesses, updatePins, type ColumnId, type Pin, type ProcessRow } from "../../server/processes";
+  import { cell, choices, NO_FILTER, processRows, sameProcess, selectProcesses, type ColumnId, type Pin, type ProcessRow } from "../../server/processes";
   import { formatSql } from "../../server/sqlFormat";
   import { saveText } from "./save";
 
@@ -26,7 +26,7 @@
   const columns: [ColumnId, MessageKey, number][] = [
     ["server", "colServer", 130], ["engine", "colEngine", 110], ["pid", "colPid", 90], ["session", "colSession", 90],
     ["user", "user", 110], ["host", "colHost", 130], ["database", "database", 100], ["schema", "colSchema", 90],
-    ["command", "command", 100], ["duration", "duration", 90], ["state", "state", 130], ["wait", "wait", 190],
+    ["command", "command", 100], ["duration", "duration", 90], ["state", "state", 150], ["wait", "wait", 190],
     ["cpu", "colCpu", 80], ["blockedBy", "blockedBy", 100], ["transaction", "colTransaction", 100],
     ["application", "application", 110], ["query", "query", 360],
   ];
@@ -44,6 +44,9 @@
 
   let rows = $derived(processRows(entries));
   let shown = $derived(columns.filter(([id]) => !prefs.hiddenColumns.includes(id)));
+  // A gone or stale pinned row says so in its state column, which no longer holds
+  // true; in the first column it would push the server name out of sight.
+  let badgeAt = $derived(Math.max(0, shown.findIndex(([id]) => id === "state")));
   // Pinned sessions stay on top, whatever the filters say.
   let pinned = $derived(pins.map((pin, index) => ({ ...pin, pinned: true, id: `pin${index}` })));
   let ordered = $derived([
@@ -58,11 +61,6 @@
   let total = $derived(shown.reduce((sum, column) => sum + widthOf(column), 40));
 
   const widthOf = ([id, , width]: [ColumnId, MessageKey, number]) => widths[id] ?? width;
-
-  $effect(() => {
-    const next = updatePins(pins, rows, entries);
-    if (next.some((pin, index) => pin.row !== pins[index]!.row || pin.gone !== pins[index]!.gone)) pins = next;
-  });
 
   const sqlOf = (row: ProcessRow) =>
     row.session.restricted ? t("restricted") : !row.session.query ? UNAVAILABLE : revealSql ? row.session.query : redactSql(row.session.query, row.dialect);
@@ -185,7 +183,7 @@
           {#each shown as [id], index (id)}
             <td class:mono={id === "query"} title={text(item.row, id)} onclick={() => (selection = { key: item.row.key, column: id })}>
               <!-- Faded text alone does not say that a pinned row is no longer live. -->
-              {#if index === 0 && item.pinned && (item.gone || !item.row.fresh)}<span class="badge">{t(item.gone ? "gone" : "stale")}</span> {/if}{text(item.row, id)}
+              {#if index === badgeAt && item.pinned && (item.gone || !item.row.fresh)}<span class="badge">{t(item.gone ? "gone" : "stale")}</span> {/if}{text(item.row, id)}
             </td>
           {/each}
         </tr>
@@ -233,7 +231,7 @@
   tr.gone td { opacity: 0.55; }
   .detail { flex-shrink: 0; max-height: 45%; overflow: auto; }
   .close { margin-left: auto; }
-  .badge { border: 1px dashed var(--dm-border); border-radius: 999px; padding: 0 7px; font-size: 11px; }
+  .badge { border: 1px dashed var(--dm-border); border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 400; }
   dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 0; }
   dt { color: var(--dm-muted-fg); font-size: 11px; }
   dd { margin: 0; font-weight: 600; }
