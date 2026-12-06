@@ -6,6 +6,9 @@ case "${MYSQL_IMAGE:-}" in percona/*) export MYSQL_UID=1001 ;; esac
 docker compose --profile replication up -d --wait replica
 
 echo "CREATE USER IF NOT EXISTS lab_repl@'%' IDENTIFIED BY 'lab_only_password'; GRANT REPLICATION SLAVE ON *.* TO lab_repl@'%';" | sql db root
+# A scenario's ALTER TABLE still waiting for its metadata lock makes the dump
+# below fail with a deadlock, so end it first.
+echo "SELECT CONCAT('KILL ', id, ';') FROM information_schema.processlist WHERE user = 'lab_ddl';" | sql db root -N | sql db root
 # The replica needs the data as it was at the position it starts from.
 dump_flags='--single-transaction --databases lab'
 if is_mariadb; then dump_flags="$dump_flags --master-data=2"
@@ -32,7 +35,8 @@ echo "CREATE USER IF NOT EXISTS lab_monitor@'%' IDENTIFIED BY 'lab_only_password
 if is_mariadb; then echo "GRANT SLAVE MONITOR ON *.* TO lab_monitor@'%';" | sql replica root 2>/dev/null || true; fi
 # Fail loudly instead of leaving a stopped replica behind.
 sleep 3
-status=$(echo 'SHOW SLAVE STATUS\G' | sql replica root 2>/dev/null || true)
-[[ -n $status ]] || status=$(echo 'SHOW REPLICA STATUS\G' | sql replica root)
+# --vertical instead of \G: newer clients ignore backslash commands on stdin.
+status=$(echo 'SHOW SLAVE STATUS' | sql replica root --vertical 2>/dev/null || true)
+[[ -n $status ]] || status=$(echo 'SHOW REPLICA STATUS' | sql replica root --vertical)
 grep -qE '(Slave|Replica)_SQL_Running: Yes' <<<"$status" || { echo "Replica SQL thread is not running" >&2; exit 1; }
 echo "Replica running."
